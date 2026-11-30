@@ -330,6 +330,7 @@ import coreapp.pebble.generated.resources.show_legacy_watches_in_ble_scan
 import coreapp.pebble.generated.resources.show_notifications_in_phone_logs
 import coreapp.pebble.generated.resources.show_ring_onboarding
 import coreapp.pebble.generated.resources.show_sensitive_content_in_phone_logs
+import coreapp.pebble.generated.resources.dump_watch_logs
 import coreapp.pebble.generated.resources.show_debug_log_overlay
 import coreapp.pebble.generated.resources.show_watch_connection_debug_info
 import coreapp.pebble.generated.resources.show_watch_onboarding
@@ -2593,6 +2594,30 @@ fun rememberSettingsItemsState(navBarNav: NavBarNav?, snackbarDisplay: SnackbarD
                     checked = coreConfig.showDebugLogOverlay,
                     onCheckChanged = {
                         coreConfigHolder.update(coreConfig.copy(showDebugLogOverlay = it))
+                    },
+                    show = { appPlatform.isMacos },
+                    isDebugSetting = true,
+                ),
+                basicSettingsActionItem(
+                    title = stringResource(Res.string.dump_watch_logs),
+                    description = "Writes the watch's own log ring buffer to a file (macOS)",
+                    topLevelType = TopLevelType.Phone,
+                    section = Section.Debug,
+                    action = {
+                        scope.launch {
+                            val logs = libPebble.watches.value
+                                .filterIsInstance<ConnectedPebble.Logs>()
+                                .firstOrNull()
+                            if (logs == null) {
+                                snackbarDisplay.showSnackbar("No watch connected")
+                                return@launch
+                            }
+                            val path = logs.gatherLogs()
+                            logger.d { "watch logs dumped to $path" }
+                            snackbarDisplay.showSnackbar(
+                                if (path == null) "Couldn't read the watch's logs" else "Watch logs: $path"
+                            )
+                        }
                     },
                     show = { appPlatform.isMacos },
                     isDebugSetting = true,

@@ -15,21 +15,6 @@ val properties = Properties().apply {
 }
 val localReleaseBuild = properties["LOCAL_RELEASE_BUILD"]?.toString()?.toBooleanStrictOrNull() ?: false
 
-// Most recent tag reachable from HEAD, so a release branch versions from its own tag.
-val gitVersionName = providers.exec {
-    isIgnoreExitValue = true
-    commandLine("git", "describe", "--tags", "--abbrev=0", "HEAD")
-}.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } }
-
-// Tag as an increasing int: 1.9.1.3 -> 10901003. Major must stay below 100, the rest below 1000.
-val gitVersionCode = gitVersionName.map { name ->
-    val parts = name.split('.').map { it.toIntOrNull() ?: -1 }
-    if (parts.size > 4 || parts.first() !in 0..99 || parts.any { it !in 0..999 }) {
-        throw GradleException("Cannot derive versionCode from tag '$name'")
-    }
-    listOf(10_000_000, 100_000, 1_000, 1).zip(parts) { scale, part -> scale * part }.sum()
-}
-
 android {
     namespace = "coredevices.coreapp"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -50,6 +35,9 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Android builds are for development only; releases are cut for iOS and macOS.
+        versionCode = 1
+        versionName = "0.0.0"
         ndk {
             //noinspection ChromeOsAbiSupport
             abiFilters += setOf("armeabi-v7a", "arm64-v8a")
@@ -115,15 +103,4 @@ dependencies {
     androidTestImplementation(project(":libpebble3"))
     androidTestImplementation(project(":index-ai"))
     androidTestImplementation(project(":mcp"))
-}
-
-// Resolved at execution time — a configuration-time .get() makes every commit invalidate the
-// configuration cache.
-androidComponents {
-    onVariants { variant ->
-        variant.outputs.forEach {
-            it.versionCode.set(gitVersionCode)
-            it.versionName.set(gitVersionName)
-        }
-    }
 }

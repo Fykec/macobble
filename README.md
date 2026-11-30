@@ -34,7 +34,7 @@ Module map:
 | `index-ai` | The "Index" AI assistant and its data layer (transcription, notes) |
 | `libindex` | Index device plumbing: pairing, transfer, storage |
 | `mcp` | MCP (Model Context Protocol) client/tool integration |
-| `cactus`, `resampler`, `krisp-stubs` | Audio/ML support: on-device LLM inference, audio resampling, and API stubs for the private Krisp noise-cancellation integration |
+| `cactus`, `resampler` | Audio/ML support: on-device LLM inference and audio resampling |
 | `blobannotations`, `blobdbgen` | KSP annotations + code generator for BlobDB records |
 | `util` | Shared utilities (logging, IO, …) |
 

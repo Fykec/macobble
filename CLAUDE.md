@@ -22,7 +22,7 @@ Kotlin Multiplatform / Compose Multiplatform app targeting Android and iOS.
 - `:experimental` — newer/experimental device features (e.g. ring); see `coredevices.ring`.
 - `:util` — shared utilities (logging, IO, etc.).
 - `:mcp`, `:index-ai`, `:libindex` — AI/MCP-related modules.
-- `:cactus`, `:resampler`, `:krisp-stubs` — audio/ML support modules. `:cactus-native` is a plain Android library holding cactus' CMake build and prebuilt `.so` (the KMP Android library plugin has no NDK support).
+- `:cactus`, `:resampler` — audio/ML support modules. `:cactus-native` is a plain Android library holding cactus' CMake build and prebuilt `.so` (the KMP Android library plugin has no NDK support).
 - `:blobannotations`, `:blobdbgen` — KSP annotations + code generator for Pebble blobdb.
 - `:toolschemaannotations`, `:toolschemagen` — KSP annotations + code generator for built-in agent tool schemas and the local model schema checkpoint.
 - The plugin API guide is on the developer site (`coredevices/sdk-docs`, `source/_guides/plugins/preview.md`). The demo apps and plugins live in

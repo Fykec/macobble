@@ -14,7 +14,9 @@ class HealthParsingTest {
         // Record: Steps(1), Orientation(1), Intensity(2), Light(1), Flags(1), RestingCal(2),
         // ActiveCal(2), Distance(2), HR(1), HRWeight(2), HRZone(1)
 
-        val buffer = DataBuffer(UByteArray(100))
+        // An empty buffer: constructing it from a zeroed array would put those zeros in front of
+        // the records on Apple targets, where writes append.
+        val buffer = DataBuffer(100)
         buffer.setEndian(Endian.Little)
 
         // Header

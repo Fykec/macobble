@@ -7,6 +7,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HealthDataParserTest {
+    /**
+     * The item builders below write fewer bytes than `itemSize`. `DataBuffer.array()` reports the
+     * written length on Apple targets and the backing capacity on Android, so pad explicitly to
+     * make the fixture the same size on every platform.
+     */
+    private fun DataBuffer.paddedTo(itemSize: Int): ByteArray {
+        val written = array().toByteArray()
+        return if (written.size >= itemSize) written else written + ByteArray(itemSize - written.size)
+    }
     private fun stepsItem(version: Int, sampleSize: Int, extraSampleBytes: Int, itemSize: Int): ByteArray {
         val buffer = DataBuffer(itemSize)
         buffer.setEndian(Endian.Little)
@@ -29,7 +38,7 @@ class HealthDataParserTest {
             buffer.putUByte(3u) // hr zone
             repeat(extraSampleBytes) { buffer.putUByte(0xAAu) }
         }
-        return buffer.array().toByteArray()
+        return buffer.paddedTo(itemSize)
     }
 
     @Test
@@ -67,7 +76,7 @@ class HealthDataParserTest {
         buffer.putUShort(40u) // active kcal
         buffer.putUShort(15u) // resting kcal
         buffer.putUShort(800u) // distance
-        return buffer.array().toByteArray()
+        return buffer.paddedTo(itemSize)
     }
 
     @Test

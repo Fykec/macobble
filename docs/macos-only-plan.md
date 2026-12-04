@@ -104,6 +104,7 @@ Firebase 仍有 31 个文件引用，剩三块彼此耦合的改造：
 
 ### 已知限制
 
+- 仓库已收敛为**单分支 `main`**：本地与远端的 `master` 已删除，GitHub 默认分支改为 `main`。指向 `master` 的旧链接会失效，历史仍可经 `pre-macos-only` tag 追溯。
 - `libpebble3` 的两处测试夹具修改是唯一对其的改动，属于上游可接受的测试可移植性修复。
 - 本机 Maven Central 返回 403，靠用户级 Gradle init 脚本指向 Google 镜像；仓库文件未改。
 - `appstore-api.rebble.com` 偶发 TLS 连不通，此时应用页不显示商店区块（日志 `Error loading app store home`），与本仓代码无关。

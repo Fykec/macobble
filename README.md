@@ -1,5 +1,7 @@
 # Pebble App (macOS)
 
+English | [简体中文](README.zh-CN.md)
+
 This is a macOS-only fork of the official Pebble app source. It builds a single product: the Pebble
 app for macOS, as a Kotlin/Native executable around the shared Compose Multiplatform UI. Android and
 iOS builds, the Pebble Index 01 ring support and the cloud (Firebase) integration have been removed

@@ -4,17 +4,12 @@ import co.touchlab.kermit.Logger
 import com.algolia.client.api.SearchClient
 import com.viktormykhailiv.kmp.health.HealthManagerFactory
 import coredevices.pebble.account.BootConfigProvider
-import coredevices.pebble.account.FirestoreKnownWatchesDao
-import coredevices.pebble.account.FirestoreKnownWatchesSync
 import coredevices.pebble.account.FirestoreLocker
 import coredevices.pebble.account.FirestoreLockerDao
 import coredevices.pebble.account.LibPebbleLockerProxy
 import coredevices.pebble.account.PebbleAccount
 import coredevices.pebble.account.PebbleTokenProvider
-import coredevices.pebble.account.PermissionDecisionSync
-import coredevices.pebble.account.PermissionSettingsSync
 import coredevices.pebble.account.RealBootConfigProvider
-import coredevices.pebble.account.RealFirestoreKnownWatchesSync
 import coredevices.pebble.account.RealFirestoreLocker
 import coredevices.pebble.account.RealPebbleAccount
 import coredevices.pebble.firmware.BatteryChargedNotifier
@@ -153,8 +148,6 @@ val watchModule = module {
     // Too many params for singleOf
     single { PebbleAppDelegate(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     singleOf(::BundledAppMigration)
-    singleOf(::PermissionSettingsSync)
-    singleOf(::PermissionDecisionSync)
     singleOf(::RealFirmwareUpdateUiTracker) bind FirmwareUpdateUiTracker::class
     single<BatteryChargedNotifier> {
         val appContext: AppContext = get()
@@ -163,10 +156,8 @@ val watchModule = module {
     factory<Clock> { Clock.System }
     singleOf(::RealPebbleAccount) bind PebbleAccount::class
     single { FirestoreLockerDao { get() } }
-    single { FirestoreKnownWatchesDao { get() } }
     single { HealthManagerFactory().createManager() }
     singleOf(::RealFirestoreLocker) bind FirestoreLocker::class
-    singleOf(::RealFirestoreKnownWatchesSync) bind FirestoreKnownWatchesSync::class
     singleOf(::RealAppstoreCache) bind AppstoreCache::class
     single { MobileGeocoder() } bind Geocoder::class
     single<HealthDataApi> { get<LibPebble>() }

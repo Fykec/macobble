@@ -4,7 +4,6 @@ import AppUpdateTracker
 import NextBugReportContext
 import com.russhwolf.settings.Settings
 import coredevices.CoreBackgroundSync
-import coredevices.EnableExperimentalDevices
 import coredevices.analytics.CoreAnalytics
 import coredevices.analytics.HeartbeatMetricsSource
 import coredevices.analytics.RealCoreAnalytics
@@ -20,7 +19,6 @@ import coredevices.coreapp.ui.screens.BugReportProcessor
 import coredevices.coreapp.ui.screens.OnboardingViewModel
 import coredevices.coreapp.util.FileLogWriter
 import coredevices.database.CoreDatabase
-import coredevices.database.UserConfigDao
 import coredevices.database.SyncTaskDao
 import coredevices.database.getCoreRoomDatabase
 import coredevices.firestore.UsersDao
@@ -78,7 +76,6 @@ val utilModule = module {
     singleOf(::RealThemeProvider) bind ThemeProvider::class
     single { Settings() }
     viewModelOf(::OnboardingViewModel)
-    singleOf(::EnableExperimentalDevices)
     singleOf(::AppResumed)
     singleOf(::DoneInitialOnboarding)
     single { SecondaryProfileWarning(get(), get<coredevices.util.Platform>().isSecondaryProfile) }
@@ -94,7 +91,6 @@ val utilModule = module {
     single { get<CoreDatabase>().analyticsHeartbeatDao() }
     single { get<CoreDatabase>().syncTaskDao() }
     single { SyncManager(store = get<SyncTaskDao>(), handlers = { getAll<SyncHandler>() }, scheduler = get()) }
-    single { UserConfigDao { get() } }
     single { CoreConfigHolder(defaultValue = CoreConfig(), get(), get()) }
     single { CoreConfigFlow(get<CoreConfigHolder>().config) }
     single { ModelManager(get(), get(), getOrNull()) }

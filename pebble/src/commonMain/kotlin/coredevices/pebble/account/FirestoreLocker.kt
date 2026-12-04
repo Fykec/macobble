@@ -13,6 +13,8 @@ import dev.gitlive.firebase.firestore.FirebaseFirestoreException
 import dev.gitlive.firebase.firestore.FirestoreExceptionCode
 import dev.gitlive.firebase.firestore.QuerySnapshot
 import dev.gitlive.firebase.firestore.code
+import io.rebble.libpebblecommon.plugin.PluginPermissions
+import io.rebble.libpebblecommon.permissions.fileScopeOf
 import io.rebble.libpebblecommon.database.entity.APP_VERSION_REGEX
 import io.rebble.libpebblecommon.database.entity.LockerAppPermission
 import io.rebble.libpebblecommon.locker.AppType
@@ -372,6 +374,9 @@ internal fun hasNewerDecisions(
         decisions.any { (key, record) -> (held[uuid to key]?.decidedAtMs ?: -1) < record.decidedAtMs }
     }
 }
+
+/** Permission keys whose decisions travel with the locker entry. */
+private fun isSynced(key: String) = fileScopeOf(key) == null && key != PluginPermissions.LEGACY_PEBBLEKIT
 
 /** The decisions to bring onto this device, by app. */
 private fun List<FirestoreLockerEntry>.syncedPermissions(): Map<Uuid, Map<String, PermissionDecisionRecord>> =

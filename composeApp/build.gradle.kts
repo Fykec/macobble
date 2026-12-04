@@ -1,9 +1,6 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
-
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlin.serialization)
@@ -21,40 +18,10 @@ kotlin {
             }
         }
     }
-    android {
-        namespace = "coredevices.coreapp.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
-
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
-        }
-
-        androidResources {
-            enable = true
-        }
-
-        withHostTestBuilder {}
-    }
-
-    // iOS targets stay declared so iosMain still resolves, but they are no longer built.
-    iosArm64()
-    iosSimulatorArm64()
-
     macosArm64()
-    
+
     sourceSets {
         applyDefaultHierarchyTemplate()
-
-        // Code that depends on :experimental (ring). Android and iOS include it; macOS doesn't.
-        val ringMain = create("ringMain") {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(project(":experimental"))
-            }
-        }
-        (androidMain.get() as KotlinSourceSet).dependsOn(ringMain)
-        (iosMain.get() as KotlinSourceSet).dependsOn(ringMain)
 
         all {
             languageSettings {
@@ -65,30 +32,6 @@ kotlin {
                 optIn("kotlinx.cinterop.BetaInteropApi")
                 optIn("kotlin.time.ExperimentalTime")
             }
-        }
-        androidMain.dependencies {
-            implementation(project.dependencies.platform(libs.firebase.bom))
-            implementation(libs.firebase.crashlytics.ndk)
-            implementation(compose.preview)
-            implementation(compose.uiTooling)
-            implementation(libs.androidx.activity.compose)
-            implementation(libs.androidx.credentials)
-            implementation(libs.gms.auth)
-            implementation(libs.identity.google)
-            implementation(libs.ktor.client.okhttp)
-            implementation(libs.coroutines.android)
-            implementation(libs.androidx.work)
-            implementation(libs.play.update)
-            implementation(libs.play.update.ktx)
-            implementation(libs.coil.gif)
-            implementation(libs.coredevices.haversine)
-        }
-        getByName("androidHostTest").dependencies {
-            implementation(libs.ktor.client.okhttp)
-        }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
-            implementation(libs.crashkios)
         }
         macosMain.dependencies {
             implementation(libs.ktor.client.darwin)

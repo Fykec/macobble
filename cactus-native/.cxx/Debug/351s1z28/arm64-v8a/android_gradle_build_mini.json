@@ -1,0 +1,27 @@
+{
+  "buildFiles": [
+    "/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/Volumes/JoyHik/Library/Android/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/.cxx/Debug/351s1z28/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/Volumes/JoyHik/Library/Android/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/.cxx/Debug/351s1z28/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "cactus_cpu::@6890427a1f51a3e7e1df": {
+      "artifactName": "cactus_cpu",
+      "abi": "arm64-v8a",
+      "output": "/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/build/intermediates/cxx/Debug/351s1z28/obj/arm64-v8a/libcactus_cpu.so",
+      "runtimeFiles": []
+    }
+  }
+}

@@ -1,0 +1,7 @@
+[
+{
+  "directory": "/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/.cxx/Debug/351s1z28/arm64-v8a",
+  "command": "/Volumes/JoyHik/Library/Android/sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang --target=aarch64-none-linux-android26 --sysroot=/Volumes/JoyHik/Library/Android/sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/darwin-x86_64/sysroot -Dcactus_cpu_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -fno-limit-debug-info  -fPIC -o CMakeFiles/cactus_cpu.dir/cactus_cpu.c.o -c /Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/src/main/cpp/cactus_cpu.c",
+  "file": "/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/src/main/cpp/cactus_cpu.c"
+}
+]

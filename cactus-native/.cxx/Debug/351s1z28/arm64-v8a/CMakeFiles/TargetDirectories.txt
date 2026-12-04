@@ -1,0 +1,3 @@
+/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/.cxx/Debug/351s1z28/arm64-v8a/CMakeFiles/cactus_cpu.dir
+/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/.cxx/Debug/351s1z28/arm64-v8a/CMakeFiles/edit_cache.dir
+/Volumes/JoyHik/workspace_personal/pebble-app/cactus-native/.cxx/Debug/351s1z28/arm64-v8a/CMakeFiles/rebuild_cache.dir

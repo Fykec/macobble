@@ -1,9 +1,6 @@
 package coredevices.coreapp.di
 
 import CommonApiConfig
-import coredevices.coreapp.api.BugApi
-import coredevices.coreapp.api.BugReports
-import coredevices.coreapp.api.BugReportsService
 import coredevices.coreapp.api.PushService
 import coredevices.util.CommonBuildKonfig
 import org.koin.core.module.dsl.singleOf
@@ -19,10 +16,5 @@ val apiModule = module {
         override val version: String
             get() = CommonBuildKonfig.USER_AGENT_VERSION
     } } bind CommonApiConfig::class
-    single {
-        BugApi(get())
-    }
-    singleOf(::BugReportsService)
     singleOf(::PushService)
-    singleOf(::BugReports)
 }

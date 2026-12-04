@@ -20,17 +20,13 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.toRoute
 import co.touchlab.kermit.Logger
 import coredevices.coreapp.ui.SpeechModelDownloadDialog
-import coredevices.coreapp.ui.screens.BugReportScreen
-import coredevices.coreapp.ui.screens.BugReportsListScreen
 import coredevices.coreapp.ui.screens.OnboardingScreen
-import coredevices.coreapp.ui.screens.ViewBugReportScreen
 import coredevices.coreapp.ui.screens.WatchOnboardingScreen
 import coredevices.pebble.PebbleDeepLinkHandler
 import coredevices.pebble.ui.PebbleRoutes
 import coredevices.pebble.ui.addPebbleRoutes
 import coredevices.pebble.ui.toNavBarRoute
 import coredevices.ui.GenericWebViewScreen
-import coredevices.util.BugReportContext
 import coredevices.util.CommonBuildKonfig
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -127,42 +123,11 @@ fun AppNavHost(navController: NavHostController, startDestination: Any) {
             SpeechModelDownloadDialog(onDismiss = { coreNav.goBack() })
         }
         if (CommonBuildKonfig.QA) {
-            composable<CommonRoutes.BugReport>(
-                deepLinks = listOf(
-                    NavDeepLink("pebblecore://deep-link/bug-report?pebble={pebble}&context={context}&text={text}")
-                )
-            ) {
-                val route: CommonRoutes.BugReport = it.toRoute()
-                BugReportScreen(
-                    coreNav = coreNav,
-                    pebble = route.pebble,
-                    recordingPath = route.recordingPath,
-                    screenshotPath = route.screenshotPath,
-                    screenContext = BugReportContext.decodeBugReportContext(route.context),
-                    initialText = route.text,
-                )
-            }
             composable<CommonRoutes.AlphaTestInstructionsRoute> {
                 GenericWebViewScreen(
                     coreNav = coreNav,
                     title = stringResource(AppRes.string.alpha_test_instructions),
                     url = "https://ndocs.repebble.com/alpha-tester-guide",
-                )
-            }
-            composable<CommonRoutes.ViewMyBugReportsRoute> {
-                BugReportsListScreen(
-                    coreNav = coreNav,
-                )
-            }
-            composable<CommonRoutes.ViewBugReportRoute>(
-                deepLinks = listOf(
-                    NavDeepLink("pebblecore://deep-link/view-bug-report?conversationId={conversationId}")
-                )
-            ) {
-                val route: CommonRoutes.ViewBugReportRoute = it.toRoute()
-                ViewBugReportScreen(
-                    coreNav = coreNav,
-                    conversationId = route.conversationId,
                 )
             }
             composable<CommonRoutes.RoadmapChangelogRoute> {

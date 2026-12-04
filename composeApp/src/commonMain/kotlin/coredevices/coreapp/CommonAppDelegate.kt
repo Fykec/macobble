@@ -8,7 +8,6 @@ import coredevices.analytics.AnalyticsBackend
 import coredevices.analytics.CoreAnalytics
 import coredevices.analytics.PROP_FIREBASE_UID
 import coredevices.analytics.setUser
-import coredevices.coreapp.api.BugReports
 import coredevices.coreapp.push.PushMessaging
 import coredevices.coreapp.ui.screens.SHOWN_ONBOARDING
 import coredevices.coreapp.util.AppUpdate
@@ -53,7 +52,6 @@ internal const val STT_UPDATE_WATCH_KEY = "stt_update_notif"
 class CommonAppDelegate(
     private val watchNotifier: WatchNotifier,
     private val pushMessaging: PushMessaging,
-    private val bugReports: BugReports,
     private val settings: Settings,
     private val doneInitialOnboarding: DoneInitialOnboarding,
     private val analyticsBackend: AnalyticsBackend,
@@ -170,7 +168,6 @@ class CommonAppDelegate(
         }
         initCactus()
         pushMessaging.init()
-        bugReports.init()
         GlobalScope.launch(Dispatchers.Default) {
             weatherFetcher.init()
             withContext(Dispatchers.Main) {

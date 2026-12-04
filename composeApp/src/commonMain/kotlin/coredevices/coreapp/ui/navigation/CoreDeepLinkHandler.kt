@@ -42,14 +42,5 @@ class CoreDeepLinkHandler {
         private const val SCHEME = "pebblecore"
         private const val HOST = "deep-link"
         private const val ID_PARAM = "id"
-        private const val VIEW_BUG_REPORT_PATH = "view-bug-report"
-        private const val CONVERSATION_ID_QUERY_PARAM = "conversationId"
-
-        fun CommonRoutes.ViewBugReportRoute.asUri(): Uri = Uri.Builder()
-            .scheme(SCHEME)
-            .authority(HOST)
-            .appendPath(VIEW_BUG_REPORT_PATH)
-            .appendQueryParameter(CONVERSATION_ID_QUERY_PARAM, conversationId)
-            .build()
     }
 }

@@ -3,7 +3,6 @@ package coredevices.pebble.ui
 import AppUpdateTracker
 import CommonRoutes
 import CoreAppVersion
-import NextBugReportContext
 import PlatformUiContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -654,7 +653,6 @@ fun rememberSettingsItemsState(navBarNav: NavBarNav?, snackbarDisplay: SnackbarD
     val appVersion = koinInject<CoreAppVersion>()
     val platform = koinInject<Platform>()
     val modelManager: ModelManager = koinInject()
-    val nextBugReportContext: NextBugReportContext = koinInject()
     val appUpdate: AppUpdate = koinInject()
     val updateState by appUpdate.updateAvailable.collectAsState()
     val (showCopyTokenDialog, setShowCopyTokenDialog) = remember { mutableStateOf(false) }
@@ -945,28 +943,6 @@ fun rememberSettingsItemsState(navBarNav: NavBarNav?, snackbarDisplay: SnackbarD
                         nav.navigateTo(CommonRoutes.TroubleshootingRoute)
                     },
                     actionIcon = Icons.AutoMirrored.Default.Launch,
-                ) },
-                navBarNav?.let { nav -> basicSettingsActionItem(
-                    title = stringResource(Res.string.new_bug_report),
-                    description = "Please report a bug if anything went wrong!",
-                    topLevelType = TopLevelType.Phone,
-                    section = Section.Support,
-                    action = {
-                        nextBugReportContext.nextContext = null
-                        nav.navigateTo(
-                            CommonRoutes.BugReport(
-                                pebble = true,
-                            )
-                        )
-                    },
-                ) },
-                navBarNav?.let { nav -> basicSettingsActionItem(
-                    title = stringResource(Res.string.view_my_bug_reports),
-                    topLevelType = TopLevelType.Phone,
-                    section = Section.Support,
-                    action = {
-                        nav.navigateTo(CommonRoutes.ViewMyBugReportsRoute)
-                    },
                 ) },
                 basicSettingsDropdownItem(
                     title = stringResource(Res.string.app_theme),

@@ -1,7 +1,6 @@
 package coredevices.pebble.ui
 
 import CommonRoutes
-import NextBugReportContext
 import PlatformShareLauncher
 import PlatformUiContext
 import androidx.compose.animation.core.LinearEasing
@@ -1577,7 +1576,6 @@ private fun NotificationDialog(
 fun ScreenshotDialog(watch: ConnectedPebble.Screenshot, onDismissRequest: () -> Unit, navBarNav: NavBarNav) {
     var screenshot by remember { mutableStateOf<ImageBitmap?>(null) }
     val scope = rememberCoroutineScope()
-    val nextBugReportContext: NextBugReportContext = koinInject()
     val appContext: AppContext = koinInject()
 
     suspend fun takeScreenshot() {
@@ -1626,34 +1624,6 @@ fun ScreenshotDialog(watch: ConnectedPebble.Screenshot, onDismissRequest: () -> 
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        PebbleElevatedButton(
-                            text = stringResource(Res.string.bug_report),
-                            onClick = {
-                                nextBugReportContext.nextContext = null
-                                scope.launch {
-                                    val tempScreenshotFile = withContext(Dispatchers.Default) {
-                                        val file = getTempFilePath(
-                                            appContext,
-                                            "watch-screenshot.png"
-                                        )
-                                        SystemFileSystem.sink(file, append = false).buffered().use { sink ->
-                                            sink.write(screenshot.toPngBytes())
-                                        }
-                                        file
-                                    }
-                                    navBarNav.navigateTo(
-                                        CommonRoutes.BugReport(
-                                            pebble = true,
-                                            screenshotPath = tempScreenshotFile.toString(),
-                                        )
-                                    )
-                                }
-                            },
-                            icon = Icons.Default.BugReport,
-                            primaryColor = false,
-                            modifier = Modifier.padding(5.dp),
-                        )
-
                         val platformShareLauncher = koinInject<PlatformShareLauncher>()
                         PebbleElevatedButton(
                             text = stringResource(Res.string.share),

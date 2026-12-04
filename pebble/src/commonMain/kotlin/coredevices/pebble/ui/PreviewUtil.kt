@@ -2,7 +2,6 @@ package coredevices.pebble.ui
 
 import AppUpdateTracker
 import CoreAppVersion
-import NextBugReportContext
 import PlatformUiContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -315,7 +314,6 @@ private fun fakePebbleModule(appContext: AppContext) = module {
         override suspend fun clearCache() {}
     }
     single { appstoreCache } bind AppstoreCache::class
-    single { NextBugReportContext() }
     val firestoreLocker = object : FirestoreLocker {
         override val locker: StateFlow<List<FirestoreLockerEntry>?> = MutableStateFlow(null)
         override suspend fun fetchLocker(forceRefresh: Boolean): LockerModelWrapper? = null

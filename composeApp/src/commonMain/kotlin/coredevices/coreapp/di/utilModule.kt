@@ -1,7 +1,6 @@
 package coredevices.coreapp.di
 
 import AppUpdateTracker
-import NextBugReportContext
 import com.russhwolf.settings.Settings
 import coredevices.CoreBackgroundSync
 import coredevices.analytics.CoreAnalytics
@@ -15,7 +14,6 @@ import coredevices.pebble.health.HealthSyncTracker
 import coredevices.pebble.health.PlatformHealthSync
 import coredevices.coreapp.push.PushMessaging
 import coredevices.coreapp.ui.navigation.CoreDeepLinkHandler
-import coredevices.coreapp.ui.screens.BugReportProcessor
 import coredevices.coreapp.ui.screens.OnboardingViewModel
 import coredevices.coreapp.util.FileLogWriter
 import coredevices.database.CoreDatabase
@@ -68,8 +66,6 @@ val utilModule = module {
     }
 
     singleOf(::FileLogWriter)
-    singleOf(::BugReportProcessor)
-    singleOf(::NextBugReportContext)
     singleOf(::CommonAppDelegate) bind CoreBackgroundSync::class
     singleOf(::PushMessaging)
     singleOf(::CoreDeepLinkHandler)

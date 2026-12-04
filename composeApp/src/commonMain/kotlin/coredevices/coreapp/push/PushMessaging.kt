@@ -5,7 +5,6 @@ import PlatformContext
 import co.touchlab.kermit.Logger
 import com.mmk.kmpnotifier.notification.NotifierManager
 import com.mmk.kmpnotifier.notification.PayloadData
-import coredevices.coreapp.api.BugReports
 import coredevices.coreapp.api.PushService
 import coredevices.coreapp.api.PushTokenRequest
 import coredevices.pebble.Platform
@@ -23,7 +22,6 @@ class PushMessaging(
     private val pushService: PushService,
     private val platform: Platform,
     private val appVersion: CoreAppVersion,
-    private val bugReports: BugReports,
     private val platformContext: PlatformContext,
 ) {
     private val logger = Logger.withTag("PushMessaging")
@@ -106,44 +104,6 @@ class PushMessaging(
         val type = data["type"]
         logger.d { "handleMessage: type=$type data=$data" }
         when (type) {
-            "atlas_message" -> {
-                val title = data["title"] as? String?
-                val body = data["body"] as? String?
-                val conversationId = data["conversationId"] as? String?
-                val timestamp = data["timestamp"] as? String?
-                if (title == null) {
-                    logger.e { "title is null for atlas_message" }
-                    return
-                }
-                if (body == null) {
-                    logger.e { "body is null for atlas_message" }
-                    return
-                }
-                if (conversationId == null) {
-                    logger.e { "conversationId is null for atlas_message" }
-                    return
-                }
-                if (timestamp == null) {
-                    logger.e { "timestamp is null for atlas_message" }
-                    return
-                }
-                val ts = try {
-                    Instant.parse(timestamp)
-                } catch (e: IllegalArgumentException) {
-                    logger.e(e) { "Failed to parse timestamp: $timestamp" }
-                    null
-                }
-                if (ts == null) {
-                    return
-                }
-                val message = AtlasPushMessage(
-                    conversationId = conversationId,
-                    title = title,
-                    body = body,
-                    timestamp = ts,
-                )
-                bugReports.handlePushMessage(message)
-            }
         }
     }
 
@@ -157,12 +117,5 @@ class PushMessaging(
         return NotifierManager.getPushNotifier().getToken()
     }
 }
-
-data class AtlasPushMessage(
-    val conversationId: String,
-    val title: String,
-    val body: String,
-    val timestamp: Instant,
-)
 
 expect fun PlatformContext.getDeviceId(): String

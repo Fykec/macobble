@@ -5,7 +5,6 @@ import coredevices.analytics.CoreAnalytics
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import coredevices.pebble.services.EngDashOta
-import coredevices.pebble.services.Memfault
 import coredevices.util.CoreConfigFlow
 import io.rebble.libpebblecommon.connection.FirmwareUpdateCheckResult
 import io.rebble.libpebblecommon.metadata.WatchHardwarePlatform
@@ -42,7 +41,6 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class FirmwareUpdateCheck(
-    private val memfault: Memfault,
     private val engDashOta: EngDashOta,
     private val cohorts: Cohorts,
     private val coreConfig: CoreConfigFlow,

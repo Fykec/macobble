@@ -28,11 +28,9 @@ import coredevices.pebble.services.EngDashOta
 import coredevices.pebble.services.HybridTranscription
 import coredevices.pebble.services.LanguagePackRepository
 import coredevices.pebble.services.PluginSourceLoader
-import coredevices.pebble.services.Memfault
 import coredevices.pebble.services.AnalyticsHeartbeatQueue
 import coredevices.pebble.services.AnalyticsIngest
 import coredevices.pebble.services.ContactDeveloperApi
-import coredevices.pebble.services.MemfaultChunkQueue
 import coredevices.pebble.services.NullTranscriptionProvider
 import coredevices.pebble.services.PebbleAccountProvider
 import coredevices.pebble.services.PebbleBootConfigService
@@ -146,7 +144,7 @@ val watchModule = module {
         }
     } } bind PebbleAccountProvider::class
     // Too many params for singleOf
-    single { PebbleAppDelegate(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { PebbleAppDelegate(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     singleOf(::BundledAppMigration)
     singleOf(::RealFirmwareUpdateUiTracker) bind FirmwareUpdateUiTracker::class
     single<BatteryChargedNotifier> {
@@ -217,9 +215,7 @@ val watchModule = module {
         PebbleHttpClient(pebbleAccount = get(), httpClient = get(), libPebble = lazy { get() })
     } bind PebbleBootConfigService::class
     factoryOf(::LibPebbleConfig)
-    singleOf(::Memfault)
     singleOf(::EngDashOta)
-    singleOf(::MemfaultChunkQueue)
     singleOf(::AnalyticsIngest)
     singleOf(::AnalyticsHeartbeatQueue)
     singleOf(::ContactDeveloperApi)

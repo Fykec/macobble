@@ -1,6 +1,5 @@
 package coredevices.pebble.services
 
-import coredevices.pebble.services.Memfault.Companion.serialForMemfault
 import io.rebble.libpebblecommon.metadata.WatchColor
 import io.rebble.libpebblecommon.metadata.WatchHardwarePlatform
 import io.rebble.libpebblecommon.services.FirmwareVersion
@@ -9,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
 
-class MemfaultTest {
+class WatchSerialTest {
     private fun createWatchInfo(serial: String, mac: String) = WatchInfo(
         runningFwVersion = FirmwareVersion(
             "v3.8",

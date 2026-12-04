@@ -15,7 +15,6 @@ import coredevices.pebble.services.AppstoreSourceInitializer
 import coredevices.pebble.services.BundledAppMigration
 import coredevices.pebble.services.LanguagePackRepository
 import coredevices.pebble.services.AnalyticsHeartbeatQueue
-import coredevices.pebble.services.MemfaultChunkQueue
 import coredevices.pebble.services.PebbleWebServices
 import coredevices.pebble.weather.WeatherFetcher
 import coredevices.pebble.weather.WeatherPlugin
@@ -66,7 +65,6 @@ class PebbleAppDelegate(
     private val appstoreSourceInitializer: AppstoreSourceInitializer,
     private val usersDao: UsersDao,
     private val platform: Platform,
-    private val memfaultChunkQueue: MemfaultChunkQueue,
     private val analyticsHeartbeatQueue: AnalyticsHeartbeatQueue,
     private val pebbleWebServices: PebbleWebServices,
     private val batteryChargedNotifier: BatteryChargedNotifier,
@@ -84,7 +82,6 @@ class PebbleAppDelegate(
         logger.d { "init()" }
         plugins.registerPlugin(weatherPlugin)
         plugins.registerPlugin(preferencesPlugin)
-        memfaultChunkQueue.startProcessing(GlobalScope)
         analyticsHeartbeatQueue.startProcessing(GlobalScope)
         permissionsRequester.init()
         libPebble.setWatchNotificationActionHandler(FIRMWARE_UPDATE_NOW_WATCH_ACTION) { identifier ->
@@ -282,7 +279,6 @@ class PebbleAppDelegate(
                 libPebble.requestLockerSync().await()
             },
             scope.launch {
-                memfaultChunkQueue.uploadPendingFromDb()
             },
             scope.launch {
                 analyticsHeartbeatQueue.uploadPendingFromDb()

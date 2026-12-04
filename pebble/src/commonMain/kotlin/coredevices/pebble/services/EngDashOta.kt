@@ -3,7 +3,6 @@ package coredevices.pebble.services
 import co.touchlab.kermit.Logger
 import coredevices.api.EngDashOtaApi
 import coredevices.api.ensureVersionPrefix
-import coredevices.pebble.services.Memfault.Companion.serialForMemfault
 import io.rebble.libpebblecommon.connection.FirmwareUpdateCheckResult
 import io.rebble.libpebblecommon.services.FirmwareVersion
 import io.rebble.libpebblecommon.services.WatchInfo

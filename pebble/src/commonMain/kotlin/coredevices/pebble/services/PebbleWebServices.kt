@@ -13,7 +13,6 @@ import coredevices.pebble.account.PebbleAccount
 import coredevices.pebble.account.UsersMeResponse
 import coredevices.pebble.account.compareVersionStrings
 import coredevices.pebble.firmware.FirmwareUpdateCheck
-import coredevices.pebble.services.Memfault.Companion.serialForMemfault
 import coredevices.pebble.services.PebbleHttpClient.Companion.delete
 import coredevices.pebble.services.PebbleHttpClient.Companion.get
 import coredevices.pebble.services.PebbleHttpClient.Companion.put
@@ -285,7 +284,6 @@ class RealPebbleWebServices(
     private val httpClient: PebbleHttpClient,
     private val firmwareUpdateCheck: FirmwareUpdateCheck,
     private val bootConfig: BootConfigProvider,
-    private val memfaultChunkQueue: MemfaultChunkQueue,
     private val analyticsHeartbeatQueue: AnalyticsHeartbeatQueue,
     private val appstoreSourceDao: AppstoreSourceDao,
     private val firestoreLocker: FirestoreLocker,
@@ -384,9 +382,7 @@ class RealPebbleWebServices(
     override suspend fun checkForFirmwareUpdate(watch: WatchInfo, force: Boolean): FirmwareUpdateCheckResult =
         firmwareUpdateCheck.checkForUpdates(watch, force)
 
-    override fun uploadMemfaultChunk(chunk: ByteArray, watchInfo: WatchInfo) {
-        memfaultChunkQueue.enqueue(watchInfo.serialForMemfault(), chunk)
-    }
+    override fun uploadMemfaultChunk(chunk: ByteArray, watchInfo: WatchInfo) = Unit
 
     override fun uploadAnalyticsHeartbeat(payload: ByteArray, watchInfo: WatchInfo) {
         analyticsHeartbeatQueue.enqueue(

@@ -64,7 +64,6 @@ class CommonAppDelegate(
     private val pebbleAppDelegate: PebbleAppDelegate,
     private val appUpdate: AppUpdate,
     private val weatherFetcher: WeatherFetcher,
-    private val ringAppLifecycle: RingAppLifecycle,
     private val coreConfigHolder: CoreConfigHolder,
     private val appContext: AppContext,
     private val usersDao: UsersDao,
@@ -181,7 +180,6 @@ class CommonAppDelegate(
         GlobalScope.launch(Dispatchers.Default) {
             weatherFetcher.init()
             withContext(Dispatchers.Main) {
-                ringAppLifecycle.init()
             }
         }
         firestoreLocker.init()
@@ -204,7 +202,6 @@ class CommonAppDelegate(
             return
         }
         // Use the background runtime window even if the sync intervals below haven't elapsed
-        ringAppLifecycle.onBackgroundSync()
         val now = Clock.System.now()
         val config = coreConfigHolder.config.value
         val lastFullSync =

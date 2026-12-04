@@ -27,7 +27,7 @@ class CoreDeepLinkHandler {
         if (uri.scheme != SCHEME || uri.host != HOST) return null
         val id = uri.getQueryParameter(ID_PARAM)?.takeIf { it.isNotBlank() }
         val path = uri.pathSegments.firstOrNull() ?: return null
-        return ringDeepLinkRoute(path, id) ?: when (path) {
+        return when (path) {
             CommonRoutes.SPEECH_MODEL_DOWNLOAD_DEEP_LINK_PATH -> CommonRoutes.SpeechModelDownloadDialog
             else -> null
         }
@@ -40,8 +40,8 @@ class CoreDeepLinkHandler {
     companion object {
         private val logger = Logger.withTag("CoreDeepLinkHandler")
         private const val SCHEME = "pebblecore"
-        private val HOST = ringDeepLinkHost
-        private val ID_PARAM = ringDeepLinkIdParam
+        private const val HOST = "deep-link"
+        private const val ID_PARAM = "id"
         private const val VIEW_BUG_REPORT_PATH = "view-bug-report"
         private const val CONVERSATION_ID_QUERY_PARAM = "conversationId"
 

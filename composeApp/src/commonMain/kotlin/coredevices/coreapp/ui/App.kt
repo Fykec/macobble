@@ -10,7 +10,6 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import co.touchlab.kermit.Logger
 import com.russhwolf.settings.Settings
-import coredevices.coreapp.RingPromptHost
 import coredevices.coreapp.ui.navigation.AppNavHost
 import coredevices.coreapp.ui.screens.SHOWN_ONBOARDING
 import coredevices.pebble.ui.PebbleRoutes
@@ -43,7 +42,6 @@ fun App() {
         Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
             AppNavHost(navHostController, startDestination)
             SttModelUpdatePrompt()
-            RingPromptHost()
         }
     }
 }

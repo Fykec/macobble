@@ -69,9 +69,6 @@ object PebbleNavBarRoutes {
     data object NotificationsRoute : NavBarRoute
 
     @Serializable
-    data object IndexRoute : NavBarRoute
-
-    @Serializable
     data object HealthRoute : NavBarRoute
 
     @Serializable
@@ -196,10 +193,6 @@ inline fun <reified T : Any> NavGraphBuilder.composableWithAnimations(
 fun NavGraphBuilder.addNavBarRoutes(
     nav: NavBarNav,
     topBarParams: TopBarParams,
-    indexScreen: @Composable (TopBarParams, NavBarNav, CoreNav) -> Unit,
-    /** A CoreNav scoped to the inner controller so RingRoute navigations
-     *  stay inside the bottom-nav chrome. Forwarded to [indexScreen]. */
-    scopedCoreNav: CoreNav,
     viewModel: WatchHomeViewModel,
 ) {
     composableWithAnimations<PebbleNavBarRoutes.WatchesRoute>(viewModel) {
@@ -226,9 +219,6 @@ fun NavGraphBuilder.addNavBarRoutes(
     }
     composableWithAnimations<PebbleNavBarRoutes.HealthRoute>(viewModel) {
         HealthScreen(topBarParams, nav)
-    }
-    composableWithAnimations<PebbleNavBarRoutes.IndexRoute>(viewModel) {
-        indexScreen(topBarParams, nav, scopedCoreNav)
     }
     composableWithAnimations<PebbleNavBarRoutes.NotificationAppRoute>(viewModel) {
         val route: PebbleNavBarRoutes.NotificationAppRoute = it.toRoute()
@@ -357,21 +347,9 @@ fun NavGraphBuilder.addNavBarRoutes(
 
 fun NavGraphBuilder.addPebbleRoutes(
     coreNav: CoreNav,
-    indexScreen: @Composable (TopBarParams, NavBarNav, CoreNav) -> Unit,
-    /** Adds the Index/Ring detail routes (RecordingDetails, ObjectDetails,
-     *  FullFeed, etc.) to the inner NavHost so they keep the bottom
-     *  NavigationBar visible. The receiver is the inner NavGraphBuilder;
-     *  the [CoreNav] parameter is a wrapper that routes those routes
-     *  through the inner controller. Default empty for callers that don't
-     *  need experimental devices. */
-    addExperimentalRoutes: NavGraphBuilder.(CoreNav) -> Unit = {},
-    /** Tells [WatchHomeScreen] which [CoreRoute]s should be navigated via
-     *  the inner controller (keeping the bottom nav) vs. the outer one
-     *  (popping out of the chrome). Default: nothing inner-scoped. */
-    isInnerScopedRoute: (CoreRoute) -> Boolean = { false },
 ) {
     composable<PebbleRoutes.WatchHomeRoute> {
-        WatchHomeScreen(coreNav, indexScreen, addExperimentalRoutes, isInnerScopedRoute)
+        WatchHomeScreen(coreNav)
     }
     composable<PebbleRoutes.FirmwareSideloadRoute> {
         val route: PebbleRoutes.FirmwareSideloadRoute = it.toRoute()

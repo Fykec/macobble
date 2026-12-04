@@ -12,7 +12,6 @@ import coredevices.api.EngDashOtaApi
 import coredevices.api.EngDashOtaApiImpl
 import coredevices.api.WisprFlowAuth
 import coredevices.coreapp.CommonAppDelegate
-import coredevices.coreapp.ringAppLifecycle
 import coredevices.pebble.health.HealthSyncTracker
 import coredevices.pebble.health.PlatformHealthSync
 import coredevices.coreapp.push.PushMessaging
@@ -73,7 +72,6 @@ val utilModule = module {
     singleOf(::FileLogWriter)
     singleOf(::BugReportProcessor)
     singleOf(::NextBugReportContext)
-    single { ringAppLifecycle() }
     singleOf(::CommonAppDelegate) bind CoreBackgroundSync::class
     singleOf(::PushMessaging)
     singleOf(::CoreDeepLinkHandler)

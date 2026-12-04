@@ -25,9 +25,6 @@ import coredevices.database.HeartEntity
 import coredevices.database.HeartsDao
 import coredevices.firestore.PebbleUser
 import coredevices.firestore.UsersDao
-import coredevices.libindex.IndexDevices
-import coredevices.libindex.LibIndex
-import coredevices.libindex.device.IndexIdentifier
 import coredevices.pebble.PebbleDeepLinkHandler
 import coredevices.pebble.PebbleFeatures
 import coredevices.pebble.PendingBootConfig
@@ -268,16 +265,6 @@ private fun fakePebbleModule(appContext: AppContext) = module {
 
     }
     single { LockerViewModel(webServices, storeSourceDao) }
-    single<LibIndex> {
-        object : LibIndex {
-            override val isScanning = MutableStateFlow(false)
-            override fun startScan() {}
-            override fun stopScan() {}
-            override val rings: IndexDevices = MutableStateFlow(emptyList())
-            override fun warnIfNoCompanionAssociations() {}
-            override fun init(bluetoothPermissionChanged: Flow<Boolean>) {}
-        }
-    }
     single { SharedLockerViewModel() }
     single { TopChartsViewModel(storeSourceDao) }
     single { storeSourceDao } bind AppstoreSourceDao::class
@@ -353,7 +340,6 @@ private fun fakePebbleModule(appContext: AppContext) = module {
         override val initialLockerSync: StateFlow<Boolean> = MutableStateFlow(false)
         override val snackBarMessages: SharedFlow<String> = MutableSharedFlow()
         override val navigateToPebbleDeepLink: StateFlow<RealPebbleDeepLinkHandler.PebbleDeepLink?> = MutableStateFlow(null)
-        override val requestIndexCompanion: StateFlow<Boolean> = MutableStateFlow(false)
         override val pendingFirmwareSideload: StateFlow<PendingFirmwareSideload?> =
             MutableStateFlow(null)
         override val pendingAppSideload: StateFlow<Path?> = MutableStateFlow(null)
@@ -361,7 +347,6 @@ private fun fakePebbleModule(appContext: AppContext) = module {
         override val pendingLockerTab: StateFlow<AppType?> = MutableStateFlow(null)
         override fun consumePendingLockerTab() {}
         override fun navigateToLockerTab(type: AppType) {}
-        override fun consumeRequestIndexCompanion() {}
         override fun confirmPendingFirmwareSideload() {}
         override val pendingBootConfig: StateFlow<PendingBootConfig?> = MutableStateFlow(null)
         override fun confirmPendingBootConfig() {}
@@ -402,14 +387,6 @@ private fun fakePebbleModule(appContext: AppContext) = module {
     } } bind AppUpdate::class
     single { object : CompanionDevice {
         override suspend fun registerDevice(
-            identifier: IndexIdentifier,
-            uiContext: PlatformUiContext,
-            useClassicAssociation: Boolean
-        ) {
-
-        }
-
-        override suspend fun registerDevice(
             identifier: PebbleIdentifier,
             uiContext: PlatformUiContext
         ) {
@@ -418,18 +395,6 @@ private fun fakePebbleModule(appContext: AppContext) = module {
 
         override fun hasApprovedDevice(identifier: PebbleIdentifier): Boolean {
             return true
-        }
-
-        override fun hasApprovedDevice(identifier: IndexIdentifier): Boolean {
-            return true
-        }
-
-        override fun canRemoveBond(identifier: IndexIdentifier): Boolean {
-            return false
-        }
-
-        override fun removeBond(identifier: IndexIdentifier): Boolean {
-            return false
         }
 
         override fun cdmPreviouslyCrashed(): Boolean {

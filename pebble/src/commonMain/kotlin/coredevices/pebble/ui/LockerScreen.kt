@@ -91,8 +91,6 @@ import coredevices.database.AppstoreCollectionDao
 import coredevices.database.AppstoreSource
 import coredevices.database.AppstoreSourceDao
 import coredevices.database.TOP_CHARTS_COLLECTION_SLUG
-import coredevices.libindex.LibIndex
-import coredevices.libindex.device.KnownIndexDevice
 import coredevices.pebble.PebbleDeepLinkHandler
 import coredevices.pebble.Platform
 import coredevices.pebble.rememberLibPebble
@@ -343,11 +341,8 @@ fun LockerScreen(
                 sideload(it)
             }
         }
-        val rings by koinInject<LibIndex>().rings.collectAsState()
         val watches by libPebble.watches.collectAsState()
-        val defaultType = if (
-            rings.any { it is KnownIndexDevice } && watches.none { it is KnownPebbleDevice }
-        ) AppType.Plugin else AppType.Watchface
+        val defaultType = AppType.Watchface
         LaunchedEffect(defaultType) {
             if (viewModel.defaultType != defaultType) {
                 viewModel.defaultType = defaultType

@@ -156,22 +156,6 @@ import coreapp.pebble.generated.resources.other_pebbleos_apps_warning
 import coreapp.pebble.generated.resources.devices
 import coredevices.analytics.CoreAnalytics
 import coredevices.firestore.UsersDao
-import coredevices.libindex.IndexDevices
-import coredevices.libindex.LibIndex
-import coredevices.libindex.device.DiscoveredIndexDevice
-import coredevices.libindex.device.IndexDevice
-import coredevices.libindex.device.IndexIdentifier
-import coredevices.libindex.device.IndexImage
-import coredevices.libindex.device.IndexPairingResult
-import coredevices.libindex.device.IndexPairingState
-import coredevices.libindex.device.InterviewedIndexDevice
-import coredevices.libindex.device.KnownIndexDevice
-import coredevices.libindex.device.PairableIndexDevice
-import coredevices.libindex.device.PairingRequestResult
-import coredevices.libindex.device.RSSIMeasurement
-import coredevices.libindex.device.RepairableIndexDevice
-import coredevices.libindex.ui.components.Press
-import coredevices.libindex.ui.components.PressPatternDot
 import coredevices.pebble.PebbleDeepLinkHandler
 import coredevices.pebble.PebbleFeatures
 import coredevices.pebble.account.PebbleAccount
@@ -348,23 +332,19 @@ sealed interface ScanningStatus {
     sealed interface ScanningWatch : ScanningStatus
     object ScanningWatchClassic : ScanningWatch
     object ScanningWatchBle : ScanningWatch
-    object ScanningRing : ScanningStatus
 }
 
 @Composable
 fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
     val libPebble = rememberLibPebble()
-    val libIndex = koinInject<LibIndex>()
     val pebbleFeatures = koinInject<PebbleFeatures>()
     val scanningStatus by combine(
         libPebble.isScanningBle,
         libPebble.isScanningClassic,
-        libIndex.isScanning,
-    ) { scanningBle, scanningClassic, scanningIndex ->
+    ) { scanningBle, scanningClassic ->
         when {
             scanningBle -> ScanningStatus.ScanningWatchBle
             scanningClassic -> ScanningStatus.ScanningWatchClassic
-            scanningIndex -> ScanningStatus.ScanningRing
             else -> ScanningStatus.NotScanning
         }
     }.collectAsState(ScanningStatus.NotScanning)
@@ -375,35 +355,11 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
     val companionDevice = koinInject<CompanionDevice>()
     val deepLinkHandler = koinInject<PebbleDeepLinkHandler>()
     val screenUiContext = rememberUiContext()
-    val requestIndexCompanion by deepLinkHandler.requestIndexCompanion.collectAsState()
 
     val bluetoothEnabled by libPebble.bluetoothEnabled.collectAsState()
     var addFabExpanded by remember { mutableStateOf(false) }
-    var showIndexAlreadyPairedDialog by remember { mutableStateOf(false) }
     var fabInfoDialog by remember { mutableStateOf<FabInfo?>(null) }
-    var showRingWakeHint by remember { mutableStateOf(false) }
     var discoveryScan by remember { mutableStateOf<DiscoveryScan?>(null) }
-    LaunchedEffect(scanningStatus) {
-        showRingWakeHint = false
-        if (scanningStatus == ScanningStatus.ScanningRing) {
-            delay(15_000)
-            showRingWakeHint = true
-        }
-    }
-
-    suspend fun requestCDMForInactiveIndex(uiContext: PlatformUiContext, identifier: IndexIdentifier) {
-        // Use classic as it won't scan and some phones have had trouble with LE CDM scan on the random addr
-        companionDevice.registerDevice(identifier, uiContext, true)
-    }
-
-    LaunchedEffect(requestIndexCompanion) {
-        if (!requestIndexCompanion) return@LaunchedEffect
-        val pairedRing = libIndex.rings.value.firstOrNull { it is KnownIndexDevice }
-        if (screenUiContext != null && pairedRing != null) {
-            requestCDMForInactiveIndex(screenUiContext, (pairedRing as KnownIndexDevice).identifier)
-        }
-        deepLinkHandler.consumeRequestIndexCompanion()
-    }
 
     suspend fun ensureScanPermission(uiContext: PlatformUiContext): Boolean {
         if (requiredScanPermission != null && permissionRequester.missingPermissions.value.contains(
@@ -448,7 +404,6 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
                     onClick = {
                         libPebble.stopBleScan()
                         libPebble.stopClassicScan()
-                        libIndex.stopScan()
                     }
                 ) {
                     Icon(Icons.Filled.Stop, "Stop Scanning")
@@ -485,26 +440,6 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
                                 onInfoClick = { fabInfoDialog = FabInfo.Watch },
                             )
                         },
-                    )
-                    FloatingActionButtonMenuItem(
-                        onClick = {
-                            addFabExpanded = false
-                            uiContext?.let { ctx ->
-                                scope.launch {
-                                    // Ask for the scan permission before trusting the paired
-                                    // state: reconciling it against the platform bond list
-                                    // needs that permission.
-                                    if (!ensureScanPermission(ctx)) return@launch
-                                    if (libIndex.rings.value.any { it is KnownIndexDevice }) {
-                                        showIndexAlreadyPairedDialog = true
-                                    } else {
-                                        libIndex.startScan()
-                                    }
-                                }
-                            }
-                        },
-                        icon = { Icon(Icons.Default.RadioButtonUnchecked, contentDescription = stringResource(Res.string.scan_action)) },
-                        text = { Text(stringResource(Res.string.add_index_01)) },
                     )
                     if (pebbleFeatures.supportsBtClassic()) {
                         FloatingActionButtonMenuItem(
@@ -571,17 +506,8 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
                     PebbleDeviceComparator
                 )
             )
-            val rings by libIndex.rings.collectAsState()
-            val ringPairing by remember {
-                derivedStateOf {
-                    rings.any { (it as? PairableIndexDevice)?.pairingState == IndexPairingState.Pairing }
-                }
-            }
             val entriesFlow = remember {
-                combine(watchesFlow, libIndex.rings) { sortedWatches, rings ->
-                    rings.map { DeviceListEntry.Ring(it) } +
-                    sortedWatches.filter { it !is DiscoveredPebbleDevice }.map { DeviceListEntry.Watch(it) }
-                }
+                watchesFlow.map { sortedWatches -> sortedWatches.filter { it !is DiscoveredPebbleDevice } }
             }
             val entries by entriesFlow.collectAsState(initial = emptyList())
 
@@ -638,54 +564,22 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
                         )
                     }
                 }
-                if (scanningStatus == ScanningStatus.ScanningRing && !ringPairing) {
-                    Text(
-                        text = stringResource(Res.string.scanning_for_devices),
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(5.dp)
-                    )
-                    Text(
-                        text = stringResource(Res.string.press_the_button_on_your_index),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp)
-                    )
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(5.dp)
-                    )
-                    if (showRingWakeHint && rings.isEmpty()) {
-                        ElevatedCard(
+                if (watches.isEmpty()) {
+                    if (!pebbleFeatures.supportsDetectingOtherPebbleApps()) {
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
-                            elevation = CardDefaults.cardElevation(
-                                defaultElevation = 6.dp
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
                             )
                         ) {
                             Text(
-                                text = stringResource(Res.string.can_t_find_your_index_01),
-                                modifier = Modifier.padding(15.dp).align(Alignment.CenterHorizontally),
-                                textAlign = TextAlign.Center,
+                                text = stringResource(Res.string.other_pebble_apps_warning),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(15.dp)
                             )
-                        }
-                    }
-                } else {
-                    if (watches.isEmpty() && rings.isEmpty()) {
-                        if (!pebbleFeatures.supportsDetectingOtherPebbleApps()) {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                )
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.other_pebble_apps_warning),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(15.dp)
-                                )
-                            }
                         }
                     }
                 }
@@ -701,23 +595,16 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
                 ) {
                     itemsIndexed(
                         items = entries,
-                        key = { _, entry -> entry.key }
-                    ) { index, entry ->
-                        when (entry) {
-                            is DeviceListEntry.Watch -> WatchItem(
-                                watch = entry.device,
-                                bluetoothState = bluetoothEnabled,
-                                allowedToConnect = !showOtherPebbleAppsWarningAndPreventConnection,
-                                navBarNav = navBarNav,
-                            )
-                            is DeviceListEntry.Ring -> RingItem(
-                                ring = entry.device,
-                                scope = scope,
-                                onRequestCompanion = { identifier ->
-                                    screenUiContext?.let { requestCDMForInactiveIndex(it, identifier) }
-                                },
-                            )
+                        key = { _, entry ->
+                            "watch-${entry.identifier::class.simpleName}-${entry.identifier.asString}"
                         }
+                    ) { index, entry ->
+                        WatchItem(
+                            watch = entry,
+                            bluetoothState = bluetoothEnabled,
+                            allowedToConnect = !showOtherPebbleAppsWarningAndPreventConnection,
+                            navBarNav = navBarNav,
+                        )
                         if (index < entries.lastIndex) {
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
@@ -761,49 +648,6 @@ fun WatchesScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
         }
     }
 
-    val platform = koinInject<Platform>()
-    if (showIndexAlreadyPairedDialog) {
-        AlertDialog(
-            onDismissRequest = { showIndexAlreadyPairedDialog = false },
-            title = { Text(stringResource(Res.string.index_01_already_paired)) },
-            text = {
-                Column {
-                    Text(stringResource(Res.string.an_index_01_is_already_paired))
-                    if (platform.isIOS) {
-                        Text(stringResource(Res.string.to_unpair_first_remove_it_from))
-                        Text(stringResource(Res.string.after_unpairing_reset_the_ring_by))
-                    } else {
-                        Text(stringResource(Res.string.to_unpair_find_the_index_01))
-                        Text(stringResource(Res.string.after_unpairing_reset_the_ring_by))
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PressPatternDot(
-                        Press.SOS,
-                        size = 30.dp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
-                    Text(
-                        stringResource(Res.string.short_3_times_long_1_second),
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)
-                    )
-                    Text(
-                        stringResource(Res.string.you_ll_see_the_light_flash),
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)
-                    )
-                    val uriHandler = LocalUriHandler.current
-                    TextButton(
-                        onClick = { uriHandler.openUri("https://help.repebble.com/en/articles/15724430-hard-resets-how-to-fix-most-problems-on-index-01") },
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(stringResource(Res.string.need_more_help_view_detailed_instructions))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showIndexAlreadyPairedDialog = false }) { Text(stringResource(Res.string.ok)) }
-            },
-        )
-    }
     fabInfoDialog?.let { info ->
         M3Dialog(
             onDismissRequest = { fabInfoDialog = null },
@@ -913,394 +757,10 @@ private fun FabMenuItemLabel(text: String, onInfoClick: () -> Unit) {
 @Preview
 @Composable
 fun WatchesPreview() {
-    PreviewWrapper(
-        module {
-            single<LibIndex> {
-                object : LibIndex {
-                    override val rings: IndexDevices = MutableStateFlow(
-                        listOf(
-                            object : PairableIndexDevice {
-                                override val identifier = IndexIdentifier("1234")
-                                override val name = "Index 01"
-                                override val rssi = -50
-                                override val currentImage: IndexImage = IndexImage.Primary
-                                override val pairingState: IndexPairingState =
-                                    IndexPairingState.NotPaired
-
-                                override suspend fun pair(): IndexPairingResult {
-                                    TODO("Not yet implemented")
-                                }
-                            },
-                            object : InterviewedIndexDevice {
-                                override val identifier = IndexIdentifier("5678")
-                                override val name = "Index 01 02"
-                                override val firmwareVersion = "1.0.0"
-                                override val serialNumber = "SN12345678"
-                                override val updating: Boolean = false
-                                override val mac: String = "00:11:22:33:44:55"
-                                override fun remove() {
-                                    TODO("Not yet implemented")
-                                }
-
-                                override suspend fun measureRSSI(connectionTimeout: Duration): RSSIMeasurement {
-                                    TODO()
-                                }
-                            }
-                        )
-                    )
-
-                    override fun warnIfNoCompanionAssociations() {
-
-                    }
-
-                    override fun init(bluetoothPermissionChanged: Flow<Boolean>) {
-                        TODO("Not yet implemented")
-                    }
-
-                    override val isScanning: StateFlow<Boolean> = MutableStateFlow(false)
-
-                    override fun startScan() {
-                        TODO("Not yet implemented")
-                    }
-
-                    override fun stopScan() {
-                        TODO("Not yet implemented")
-                    }
-                }
-            }
-        }
-    ) {
+    PreviewWrapper {
         WatchesScreen(
             navBarNav = NoOpNavBarNav,
             topBarParams = WrapperTopBarParams,
-        )
-    }
-}
-
-sealed interface DeviceListEntry {
-    val key: String
-
-    data class Watch(val device: PebbleDevice) : DeviceListEntry {
-        override val key get() = "watch-${device.identifier::class.simpleName}-${device.identifier.asString}"
-    }
-
-    data class Ring(val device: IndexDevice) : DeviceListEntry {
-        override val key get() = "ring-${device.identifier.asString}"
-    }
-}
-
-@Composable
-fun RingItem(
-    ring: IndexDevice,
-    scope: CoroutineScope,
-    onRequestCompanion: suspend (IndexIdentifier) -> Unit = {},
-) {
-    val coreAnalytics = koinInject<CoreAnalytics>()
-    val platform = koinInject<Platform>()
-    val companionDevice = koinInject<CompanionDevice>()
-    val libIndex = koinInject<LibIndex>()
-    val coreConfig by koinInject<CoreConfigFlow>().flow.collectAsState()
-    val uiContext = rememberUiContext()
-    var showRingAlreadyPairedDialog by remember { mutableStateOf(false) }
-    var showSyncDisabledDialog by remember { mutableStateOf(false) }
-    var companionApproved by remember(ring.identifier) {
-        mutableStateOf(companionDevice.hasApprovedDevice(ring.identifier))
-    }
-    ListItem(
-        headlineContent = {
-            Text(
-                text = ring.name,
-                fontSize = 23.sp,
-                fontWeight = if (ring is DiscoveredIndexDevice) FontWeight.Normal else FontWeight.Bold,
-            )
-        },
-        supportingContent = {
-            val stateText = when {
-                ring is DiscoveredIndexDevice -> when (ring.currentImage) {
-                    IndexImage.Failsafe -> "Failsafe mode"
-                    IndexImage.ProductionTest -> "Production test mode"
-                    IndexImage.Primary -> "Available to pair"
-                }
-                ring is InterviewedIndexDevice && ring.updating -> "Updating..."
-                coreConfig.disableRingBluetoothSync -> "Bluetooth Sync Disabled"
-                else -> "Ready"
-            }
-            Column {
-                Text(
-                    text = stateText,
-                    fontSize = 16.sp,
-                    fontWeight = if (ring is DiscoveredIndexDevice) FontWeight.Normal else FontWeight.Bold,
-                    modifier = Modifier.padding(vertical = 3.dp),
-                )
-                // Re-check once the system association dialog resolves so the
-                // warning clears if the user approved it.
-                when (ring) {
-                    is PairableIndexDevice -> {
-                        when (ring.pairingState) {
-                            is IndexPairingState.Error -> Text(
-                                text = stringResource(Res.string.pairing_failure),
-                                color = MaterialTheme.colorScheme.error,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(vertical = 3.dp),
-                            )
-
-                            IndexPairingState.Pairing -> {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 5.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(Res.string.pairing))
-                                }
-                            }
-
-                            IndexPairingState.NotPaired -> {
-                            }
-                        }
-                        if (ring.pairingState is IndexPairingState.Error || ring.pairingState is IndexPairingState.NotPaired) {
-                            Button(
-                                onClick = {
-                                    if (coreConfig.disableRingBluetoothSync) {
-                                        showSyncDisabledDialog = true
-                                        return@Button
-                                    }
-                                    scope.launch {
-                                        uiContext?.let { companionDevice.registerDevice(ring.identifier, it, false) }
-                                        companionApproved = companionDevice.hasApprovedDevice(ring.identifier)
-                                        val result = try {
-                                            ring.pair()
-                                        } catch (e: Exception) {
-                                            null
-                                        }
-                                        when (result) {
-                                            is IndexPairingResult.Success -> {
-                                                coreAnalytics.logEvent("ring.pair_success")
-                                            }
-
-                                            is IndexPairingResult.PairingFailure -> {
-                                                coreAnalytics.logEvent(
-                                                    "ring.pair_failed",
-                                                    mapOf("reason" to "bonding_error")
-                                                )
-                                                if (
-                                                    result.cause is PairingRequestResult.RingAlreadyPaired ||
-                                                    (platform.isIOS && result.cause is PairingRequestResult.CreateBondFailed)
-                                                ) {
-                                                    showRingAlreadyPairedDialog = true
-                                                }
-                                            }
-
-                                            is IndexPairingResult.EraseFailed -> {
-                                                coreAnalytics.logEvent(
-                                                    "ring.pair_failed",
-                                                    mapOf("reason" to "erase_failed")
-                                                )
-                                            }
-
-                                            null -> {
-                                                coreAnalytics.logEvent(
-                                                    "ring.pair_failed",
-                                                    mapOf("reason" to "bonding_error")
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.padding(top = 5.dp)
-                            ) {
-                                Text(stringResource(Res.string.pair))
-                            }
-                        }
-                    }
-
-                    is RepairableIndexDevice -> {
-                        var buttonEnabled by remember { mutableStateOf(true) }
-                        Button(
-                            enabled = buttonEnabled,
-                            onClick = {
-                                buttonEnabled = false
-                                scope.launch {
-                                    try {
-                                        ring.forceFailsafe()
-                                        // The ring reboots into failsafe under a new address; rescan
-                                        // so it is listed and the recovery scan loop picks it up.
-                                        libIndex.startScan()
-                                    } catch (e: Exception) {
-                                        logger.e(e) { "Failed to force failsafe: ${e.message}" }
-                                    }
-                                    buttonEnabled = true
-                                }
-                            },
-                            modifier = Modifier.padding(top = 5.dp)
-                        ) {
-                            Text(stringResource(Res.string.restore_firmware))
-                        }
-                    }
-
-                    is InterviewedIndexDevice if ring.updating -> {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp)
-                        )
-                    }
-
-                    is DiscoveredIndexDevice if ring.currentImage == IndexImage.Failsafe -> {
-                        Text(stringResource(Res.string.restoring_please_wait))
-                    }
-                    else -> {}
-                }
-                if (ring is KnownIndexDevice && !companionApproved && !coreConfig.disableRingBluetoothSync) {
-                    Text(
-                        text = stringResource(Res.string.limited_background_access),
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                onRequestCompanion(ring.identifier)
-                                // Re-check once the system association dialog resolves so the
-                                // warning clears if the user approved it.
-                                companionApproved = companionDevice.hasApprovedDevice(ring.identifier)
-                            }
-                        },
-                        modifier = Modifier.padding(top = 5.dp),
-                    ) {
-                        Text(stringResource(Res.string.enable_background_access))
-                    }
-                }
-            }
-        },
-        trailingContent = {
-            if (ring is KnownIndexDevice) {
-                RingMenu(ring)
-            }
-        },
-    )
-
-    if (showSyncDisabledDialog) {
-        M3Dialog(
-            onDismissRequest = { showSyncDisabledDialog = false },
-            icon = { Icon(Icons.Default.SwitchAccount, null) },
-            title = { Text(stringResource(Res.string.bluetooth_sync_disabled)) },
-            buttons = {
-                TextButton(onClick = { showSyncDisabledDialog = false }) { Text(stringResource(Res.string.ok)) }
-            },
-        ) {
-            Text(
-                "Bluetooth sync is disabled for this profile, so an Index 01 can't be paired here.\n\n" +
-                        "Switch to your primary profile to pair, or if you're not using multiple profiles " +
-                        "on this phone, turn off \"Disable Bluetooth Sync\" in Index settings."
-            )
-        }
-    }
-
-    if (showRingAlreadyPairedDialog) {
-        val platform = koinInject<Platform>()
-        AlertDialog(
-            onDismissRequest = { showRingAlreadyPairedDialog = false },
-            title = {
-                if (platform.isIOS) {
-                    Text(stringResource(Res.string.pairing_issue_detected))
-                } else {
-                    Text(stringResource(Res.string.device_already_paired))
-                }
-            },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Error,
-                    contentDescription = stringResource(Res.string.error),
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(40.dp)
-                )
-            },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.Start,
-                ) {
-                    if (platform.isIOS) {
-                        Text(stringResource(Res.string.this_device_is_having_trouble_pairing))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(stringResource(Res.string.s_1_go_to_settings_bluetooth))
-                        Text(stringResource(Res.string.s_2_find_e_g_pebble_index))
-                        Text(stringResource(Res.string.s_3_if_it_s_there_tap))
-                        Text(stringResource(Res.string.s_4_reset_the_ring_by_pressing))
-                    } else {
-                        Text(stringResource(Res.string.this_device_is_already_paired_to))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(stringResource(Res.string.please_reset_the_ring_by_pressing))
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PressPatternDot(
-                        Press.SOS,
-                        size = 30.dp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
-                    Text(stringResource(Res.string.short_3_times_long_1_second), modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp) )
-                    Text(stringResource(Res.string.you_ll_see_the_light_flash), modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp) )
-                    val uriHandler = LocalUriHandler.current
-                    TextButton(
-                        onClick = { uriHandler.openUri("https://help.repebble.com/en/articles/15724430-hard-resets-how-to-fix-most-problems-on-index-01") },
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(stringResource(Res.string.need_more_help_view_detailed_instructions))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showRingAlreadyPairedDialog = false }) { Text(stringResource(Res.string.ok)) }
-            },
-        )
-    }
-}
-
-@Composable
-expect fun RemovePairingMenuItem(ring: KnownIndexDevice, onShowRemoveDialog: () -> Unit, onHideMenu: () -> Unit)
-
-@Composable
-private fun RingMenu(ring: KnownIndexDevice) {
-    var showMenu by remember { mutableStateOf(false) }
-    var showRemoveDialog by remember { mutableStateOf(false) }
-
-    Box {
-        IconButton(onClick = { showMenu = !showMenu }) {
-            Icon(Icons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
-        }
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-        ) {
-            RemovePairingMenuItem(
-                ring = ring,
-                onShowRemoveDialog = {
-                    showRemoveDialog = true
-                    showMenu = false
-                },
-                onHideMenu = { showMenu = false }
-            )
-        }
-    }
-
-    if (showRemoveDialog) {
-        AlertDialog(
-            onDismissRequest = { showRemoveDialog = false },
-            title = { Text(stringResource(Res.string.remove_device_title, ring.name)) },
-            text = { Text(stringResource(Res.string.are_you_sure)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    ring.remove()
-                    showRemoveDialog = false
-                }) { Text(stringResource(Res.string.remove)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRemoveDialog = false }) { Text(stringResource(Res.string.cancel)) }
-            },
         )
     }
 }

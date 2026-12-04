@@ -9,7 +9,6 @@ import coredevices.coreapp.auth.RealGoogleAuthUtil
 import coredevices.analytics.AnalyticsBackend
 import coredevices.coreapp.util.AppUpdate
 import coredevices.coreapp.util.MacosAppUpdate
-import coredevices.libindex.LibIndex
 import coredevices.pebble.config.ConfigPageClosedListener
 import coredevices.util.NoOpWatchNotifier
 import coredevices.util.NoopCompanionDevice
@@ -82,7 +81,6 @@ val macosDefaultModule = module {
     // macOS has no ring/local models; callers fall back to cloud transcription.
     single<CactusModelPathProvider> { NoopCactusModelPathProvider() }
     single<AnalyticsBackend> { NoopAnalyticsBackend }
-    single<LibIndex> { NoopLibIndex() }
 }
 
 private object NoopAnalyticsBackend : AnalyticsBackend {

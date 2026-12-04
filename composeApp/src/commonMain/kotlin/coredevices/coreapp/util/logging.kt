@@ -56,12 +56,8 @@ fun initLogging() {
 
 expect fun generateDeviceSummaryPlatformDetails(): String
 
-expect suspend fun generateRingDeviceSummary(): String
-
 suspend fun generateDeviceSummary(): String {
-    val deviceSummary = generateDeviceSummaryPlatformDetails()
-    val experimentalSummary = generateRingDeviceSummary()
-    return deviceSummary + "\n" + experimentalSummary
+    return generateDeviceSummaryPlatformDetails()
 }
 
 class FileLogWriter : LogWriter(), AutoCloseable {

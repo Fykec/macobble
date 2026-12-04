@@ -104,9 +104,6 @@ import coreapp.pebble.generated.resources.index
 import coreapp.pebble.generated.resources.notifications
 import coreapp.pebble.generated.resources.settings
 import coreapp.util.generated.resources.back
-import coredevices.libindex.LibIndex
-import coredevices.libindex.device.InterviewedIndexDevice
-import coredevices.libindex.device.KnownIndexDevice
 import coredevices.pebble.PebbleDeepLinkHandler
 import coredevices.pebble.Platform
 import coredevices.pebble.rememberLibPebble
@@ -161,7 +158,6 @@ fun LibPebble.haveSeenFullyConnectedWatch() = watches.value.any {
     it.isFullyConnected()
 }
 
-fun LibIndex.isAnyRingPaired() = rings.value.any { it is KnownIndexDevice }
 
 fun PebbleDevice.isFullyConnected() = this is KnownPebbleDevice && runningFwVersion != UNKNOWN_WATCH_SERIAL_OR_VERSION
 
@@ -172,7 +168,6 @@ class WatchOnboardingFinished {
 class WatchHomeViewModel(
     private val coreConfig: CoreConfigFlow,
     private val libPebble: LibPebble,
-    private val libIndex: LibIndex,
 ) : ViewModel() {
     /** Null until the bar's tabs are known; then [launchTab]. */
     val selectedTab = mutableStateOf<WatchHomeNavTab?>(null)
@@ -180,7 +175,6 @@ class WatchHomeViewModel(
     fun launchTab(barTabs: List<WatchHomeNavTab>): WatchHomeNavTab {
         val automatic = when {
             coreConfig.value.startOnFirstNavBarTab -> null
-            coreConfig.value.enableIndex && libIndex.isAnyRingPaired() -> WatchHomeNavTab.Index
             libPebble.haveSeenFullyConnectedWatch() -> WatchHomeNavTab.WatchFaces
             else -> WatchHomeNavTab.Watches
         }
@@ -233,9 +227,6 @@ private val logger = Logger.withTag("WatchHomeScreen")
 @Composable
 fun WatchHomeScreen(
     coreNav: CoreNav,
-    indexScreen: @Composable (TopBarParams, NavBarNav, CoreNav) -> Unit,
-    addExperimentalRoutes: NavGraphBuilder.(CoreNav) -> Unit = {},
-    isInnerScopedRoute: (CoreRoute) -> Boolean = { false },
 ) {
     Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
         val scope = rememberCoroutineScope()
@@ -252,7 +243,6 @@ fun WatchHomeScreen(
         val watchesNavController = rememberNavController()
         val watchfacesNavController = rememberNavController()
         val notificationsNavController = rememberNavController()
-        val indexNavController = rememberNavController()
         val healthNavController = rememberNavController()
         val settingsNavController = rememberNavController()
 
@@ -260,7 +250,6 @@ fun WatchHomeScreen(
             watchesNavController,
             watchfacesNavController,
             notificationsNavController,
-            indexNavController,
             healthNavController,
             settingsNavController
         ) {
@@ -268,7 +257,6 @@ fun WatchHomeScreen(
                 WatchHomeNavTab.Watches to watchesNavController,
                 WatchHomeNavTab.WatchFaces to watchfacesNavController,
                 WatchHomeNavTab.Notifications to notificationsNavController,
-                WatchHomeNavTab.Index to indexNavController,
                 WatchHomeNavTab.Health to healthNavController,
                 WatchHomeNavTab.Settings to settingsNavController,
             )
@@ -303,12 +291,6 @@ fun WatchHomeScreen(
                         viewModel.disableNextTransitionAnimation.value = false
                     }
                     viewModel.setCanGoBack(pebbleNavHostController.previousBackStackEntry != null)
-                    // Index screens render their own inline header; a locker page pushed inside
-                    // the tab still needs the chrome's.
-                    viewModel.setHidden(
-                        currentTab == WatchHomeNavTab.Index &&
-                            !destination.hasRoute<PebbleNavBarRoutes.LockerAppRoute>()
-                    )
                 }
             pebbleNavHostController.addOnDestinationChangedListener(listener)
             onDispose {
@@ -334,7 +316,6 @@ fun WatchHomeScreen(
         }
         val snackbarHostState = remember { SnackbarHostState() }
         val libPebble = rememberLibPebble()
-        val libIndex = koinInject<LibIndex>()
         LaunchedEffect(Unit) {
             scope.launch {
                 libPebble.userFacingErrors.collect { error ->
@@ -407,7 +388,6 @@ fun WatchHomeScreen(
                         is PebbleNavBarRoutes.WatchfacesRoute -> WatchHomeNavTab.WatchFaces
                         is PebbleNavBarRoutes.LockerAppRoute -> WatchHomeNavTab.WatchFaces
                         is PebbleNavBarRoutes.AppstoreSettingsRoute -> WatchHomeNavTab.WatchFaces
-                        is PebbleNavBarRoutes.IndexRoute -> WatchHomeNavTab.Index
                         is PebbleNavBarRoutes.WatchesRoute -> WatchHomeNavTab.Watches
                         else -> null
                     }
@@ -499,10 +479,6 @@ fun WatchHomeScreen(
                 PebbleDeviceComparator
             )
         )
-        val ringsFlow = remember {
-            libIndex.rings
-        }
-        val rings by ringsFlow.collectAsState(initial = libIndex.rings.value)
         var hasSeenWatchOnboarding by remember { mutableStateOf(settings.hasSeenWatchOnboarding())}
         var hasSeenRingOnboarding by remember { mutableStateOf(settings.hasSeenRingOnboarding())}
         var hasSeenPermissionsIntro by remember { mutableStateOf(settings.hasSeenPermissionsIntro()) }
@@ -513,16 +489,8 @@ fun WatchHomeScreen(
             coreNav.navigateTo(CommonRoutes.WatchOnboardingRoute)
             startingOnboarding = true
         }
-        if (rings.any { it is InterviewedIndexDevice && !hasSeenRingOnboarding }) {
-            hasSeenRingOnboarding = true
-            coreConfigHolder.update(coreConfig.copy(enableIndex = true))
-            coreNav.navigateTo(CommonRoutes.RingOnboardingRoute)
-            startingOnboarding = true
-        }
-        // Watch and ring onboarding show this themselves, so only people past one get the dialog.
-        if (!startingOnboarding && (hasSeenWatchOnboarding || hasSeenRingOnboarding) &&
-            !hasSeenPermissionsIntro
-        ) {
+        // Watch onboarding shows this itself, so only people past it get the dialog.
+        if (!startingOnboarding && hasSeenWatchOnboarding && !hasSeenPermissionsIntro) {
             PermissionsIntroDialog(onDismissRequest = {
                 hasSeenPermissionsIntro = true
                 settings.setHasSeenPermissionsIntro(true)
@@ -755,52 +723,16 @@ fun WatchHomeScreen(
                     setHidden = { viewModel.setHidden(it) },
                 )
             }
-            // CoreNav scoped to the inner NavHost: routes flagged by
-            // [isInnerScopedRoute] navigate via the inner controller so
-            // the chrome's bottom NavigationBar stays visible. Anything
-            // else delegates to the outer [coreNav]. Used both by the
-            // index screen content and by the experimental detail
-            // routes registered below.
-            val scopedCoreNav = remember(pebbleNavHostController, coreNav, isInnerScopedRoute) {
-                object : CoreNav {
+            // Locker pages opened from a tab stay inside that tab's NavHost so the bottom
+            // NavigationBar remains visible; everything else goes through the outer [coreNav].
+            val navBarNav = remember(pebbleNavHostController, coreNav) {
+                object : NavBarNav {
                     override fun navigateTo(route: CoreRoute) {
                         if (route is CommonRoutes.LockerAppRoute) {
                             pebbleNavHostController.navigate(route.toNavBarRoute())
-                        } else if (isInnerScopedRoute(route)) {
-                            pebbleNavHostController.navigate(route)
                         } else {
                             coreNav.navigateTo(route)
                         }
-                    }
-
-                    override fun goBack() {
-                        if (pebbleNavHostController.previousBackStackEntry != null) {
-                            pebbleNavHostController.popBackStack()
-                        } else {
-                            coreNav.goBack()
-                        }
-                    }
-
-                    override fun goBackToPebble() {
-                        coreNav.goBackToPebble()
-                    }
-
-                    override fun replaceWith(route: CoreRoute) {
-                        if (isInnerScopedRoute(route)) {
-                            pebbleNavHostController.popBackStack()
-                            pebbleNavHostController.navigate(route)
-                        } else {
-                            coreNav.replaceWith(route)
-                        }
-                    }
-                }
-            }
-            val navBarNav = remember(pebbleNavHostController, scopedCoreNav) {
-                object : NavBarNav {
-                    override fun navigateTo(route: CoreRoute) {
-                        // Defer to the scoped variant so RingRoutes etc.
-                        // stay inside the bottom-nav chrome.
-                        scopedCoreNav.navigateTo(route)
                     }
 
                     override fun navigateTo(route: NavBarRoute) {
@@ -844,11 +776,7 @@ fun WatchHomeScreen(
                     startDestination = currentTab.route,
                     modifier = Modifier.padding(effectiveInsets),
                 ) {
-                    addNavBarRoutes(navBarNav, topBarParams, indexScreen, scopedCoreNav, viewModel)
-                    // Register Ring/Index detail routes inside the inner
-                    // NavHost so they render with the bottom NavigationBar
-                    // still visible.
-                    addExperimentalRoutes(scopedCoreNav)
+                    addNavBarRoutes(navBarNav, topBarParams, viewModel)
                 }
                 // Handle back button when search bar is visible
                 // Placed AFTER NavHost so it registers later and takes priority
@@ -900,12 +828,6 @@ enum class WatchHomeNavTab(
     val badge: (@Composable () -> Int)? = null,
 ) {
     WatchFaces(Res.string.apps, Icons.Filled.BrowseGallery, PebbleNavBarRoutes.WatchfacesRoute),
-    Index(
-        Res.string.index,
-        Icons.AutoMirrored.Outlined.Notes,
-        PebbleNavBarRoutes.IndexRoute,
-        { indexTabBadgeCount() }
-    ),
     Watches(Res.string.devices, Icons.Outlined.Watch, PebbleNavBarRoutes.WatchesRoute),
     Health(Res.string.health, Icons.AutoMirrored.Filled.DirectionsRun, PebbleNavBarRoutes.HealthRoute),
     Notifications(
@@ -927,7 +849,7 @@ enum class WatchHomeNavTab(
             }
 
         fun isAvailable(tab: WatchHomeNavTab, config: CoreConfig, healthEnabled: Boolean): Boolean =
-            (tab != Index || config.enableIndex) && (tab != Health || healthEnabled)
+            tab != Health || healthEnabled
 
         fun availableTabs(config: CoreConfig, healthEnabled: Boolean): List<WatchHomeNavTab> =
             orderedTabs(config).filter { isAvailable(it, config, healthEnabled) }
@@ -942,19 +864,13 @@ enum class WatchHomeNavTab(
     }
 }
 
-@Composable
-private fun indexTabBadgeCount(): Int {
-    val badge: IndexTabBadge = koinInject()
-    return badge.count.collectAsState(0).value
-}
-
 @Preview
 @Composable
 fun WatchHomePreview() {
     PreviewWrapper {
         val viewModel: WatchHomeViewModel = koinInject()
         viewModel.selectedTab.value = WatchHomeNavTab.Watches
-        WatchHomeScreen(NoOpCoreNav, { _, _, _ ->})
+        WatchHomeScreen(NoOpCoreNav)
     }
 }
 

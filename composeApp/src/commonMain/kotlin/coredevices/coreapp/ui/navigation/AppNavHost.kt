@@ -122,15 +122,7 @@ fun AppNavHost(navController: NavHostController, startDestination: Any) {
         }
     }
     NavHost(navController, startDestination = startDestination) {
-        ringNavGraph(coreNav)
-        addPebbleRoutes(
-            coreNav,
-            indexScreen = ringIndexScreen(coreNav),
-            addExperimentalRoutes = { scopedCoreNav ->
-                ringNavGraph(scopedCoreNav)
-            },
-            isInnerScopedRoute = { isRingRoute(it) },
-        )
+        addPebbleRoutes(coreNav)
         dialog<CommonRoutes.SpeechModelDownloadDialog> {
             SpeechModelDownloadDialog(onDismiss = { coreNav.goBack() })
         }
@@ -204,7 +196,6 @@ fun AppNavHost(navController: NavHostController, startDestination: Any) {
                     coreNav = coreNav,
                 )
             }
-            ringOnboardingRoute(coreNav)
         }
     }
 }

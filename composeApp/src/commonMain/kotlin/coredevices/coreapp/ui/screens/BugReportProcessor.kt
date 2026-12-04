@@ -370,11 +370,6 @@ class BugReportProcessor(
                         latestLogs = lastNLines,
                         googleIdToken = userIdToken,
                         sourceIsExperimentalDevice = params.includeExperimentalDebugInfo,
-                        indexRebootLogs = if (params.includeExperimentalDebugInfo) {
-                            ringRebootLogs().map { (timestamp, reason) ->
-                                BugApi.IndexRebootLog(timestamp = timestamp, reason = reason)
-                            }
-                        } else null,
                     )
                 } catch (e: Exception) {
                     Logger.e(e) { "Failed to send bug report" }
@@ -559,83 +554,6 @@ class BugReportProcessor(
                 size = screenContextByteArray.size.toLong(),
             )
         )
-
-        // Add recording if requested
-        if (params.sendRecording && params.expOutputPath != null) {
-            withContext(Dispatchers.IO) {
-                attachments.addAll(exportRingOutput(params.expOutputPath))
-            }
-        }
-
-        // Add the last few recordings + their data for Index bug reports
-        if (params.sendRecentRecordings) {
-            try {
-                attachments.addAll(exportRecentRingRecordings(10))
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to gather recent recordings" }
-            }
-        }
-
-        // Add debug info files
-        if (params.includeExperimentalDebugInfo) {
-            val experimentalDebugInfoPath = getExperimentalDebugInfoDirectory()
-            try {
-                if (SystemFileSystem.exists(Path(experimentalDebugInfoPath))) {
-                    val experimentalDebugDumps = Json.encodeToString(
-                        SystemFileSystem.list(Path(experimentalDebugInfoPath))
-                            .sortedByDescending { it.name }
-                            .take(10)
-                            .fold(mutableListOf<JsonObject>()) { list, filePath ->
-                                list.add(SystemFileSystem.source(filePath).buffered().use {
-                                    Json.decodeFromString(it.readString())
-                                })
-                                list
-                            }
-                    )
-                    val buffer = Buffer().apply { writeString(experimentalDebugDumps) }
-                    attachments.add(
-                        DocumentAttachment(
-                            fileName = "combined_experimental_debug_info.json",
-                            mimeType = "application/json",
-                            buffer,
-                            size = buffer.size,
-                        )
-                    )
-                }
-                ringBadCollectionsDir()?.let {
-                    SystemFileSystem.list(it)
-                        .sortedByDescending { it.name }
-                        .take(4)
-                        .forEach { filePath ->
-                            attachments.add(
-                                DocumentAttachment(
-                                    fileName = filePath.name,
-                                    mimeType = "application/octet-stream",
-                                    source = SystemFileSystem.source(filePath).buffered(),
-                                    size = filePath.size(),
-                                )
-                            )
-                        }
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to collect experimental debug info files" }
-            }
-
-            try {
-                exportRingTraceSessionsJson()?.let { traceBytes ->
-                    attachments.add(
-                        DocumentAttachment(
-                            fileName = "ring_trace_sessions.json",
-                            mimeType = "application/json",
-                            source = sourceFromByteArray(traceBytes),
-                            size = traceBytes.size.toLong(),
-                        )
-                    )
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to collect ring trace sessions" }
-            }
-        }
 
         if (params.fetchPebbleLogs) {
             attachments.addAll(getPebbleLogFile())

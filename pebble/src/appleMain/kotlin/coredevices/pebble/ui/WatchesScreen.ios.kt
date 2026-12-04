@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
-import coredevices.libindex.device.KnownIndexDevice
 import coredevices.util.Permission
 import io.rebble.libpebblecommon.connection.AppContext
 import org.jetbrains.skia.EncodedImageFormat
@@ -119,19 +118,4 @@ actual fun getIPAddress(): Pair<String?, String?> {
 }
 
 actual fun openSystemBluetoothSettings(appContext: AppContext) {
-}
-
-@Composable
-actual fun RemovePairingMenuItem(
-    ring: KnownIndexDevice,
-    onShowRemoveDialog: () -> Unit,
-    onHideMenu: () -> Unit
-) {
-    DropdownMenuItem(
-        text = { Text("Remove") },
-        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-        onClick = {
-            onShowRemoveDialog()
-        },
-    )
 }

@@ -64,8 +64,46 @@ mise exec java@zulu-21 -- ./gradlew :macosApp:bundleApp
 4. **不可逆的产品删除**：`experimental`（Ring 录音 + Agent）与云栈代码只能在 git 历史中找回。建议在合入前打 tag `pre-macos-only`（已打）。
 5. **`libpebble3` 的双重身份**：它既是 macOS 构建的实际依赖，又要保持上游对齐。任何为了 macOS-only 必要而必须改它的情况，都要先评估上游接受度，否则只能在本仓新增适配层绕过。
 
-## 五、执行记录
+## 五、执行记录（截至写入本文档时）
 
-- P0 / P1 / P2 已在本分支落地，详见对应 commit。
-- P2 同时删除了 `.github/workflows/release.yml`（XCFramework / SwiftPM / maven 发布）。它向 `pebble-dev/libpebblecommon` 的 GitHub Packages 发布产物，属于上游仓库职责；若仍需从本 fork 发布 `libpebble3`，需要单独恢复。
-- 未执行：P3 起的平台收窄与源码删除。
+分支：**`main`**（由 `macos-only` 改名而来，`master` 保留为旧线）。
+
+### 已落地
+
+| 阶段 | 内容 |
+|---|---|
+| P0 | 打 tag `pre-macos-only`，建立工作分支 |
+| P1 | 删根 `src/`（未参与编译的孤儿）、`fastlane/` |
+| P2 | 删 `iosApp/`；删 `composeApp` / `experimental` 的 `cocoapods {}`、pod hack 任务、iOS 目标的 grpc/swift 链接参数；删根构建的 `PodInstallLock`、`PodGenTask` 改写、EmbedAndSign 禁用；`release.yml` 先删后按用户要求恢复 |
+| P3 | `cactus` / `resampler` / `mcp` / `index-ai` / `libindex` / `util` / `pebble` / `composeApp` 收窄为 `macosArm64`（`mcp`、`index-ai` 保留 `jvm()` 供测试）；删 `androidApp`、`cactus-native`、`experimental`、`toolschemaannotations`、`toolschemagen` |
+| P4 | 删本仓自用模块的 `androidMain` / `iosMain` / `androidHostTest` / `iosTest` / `ringMain`；`libpebble3` 的平台源码与构建配置完整保留 |
+| P5 | 删 `libindex` + `index-ai`、Ring/Index 全部 UI 与路由（`WatchHomeNavTab.Index`、`PebbleNavBarRoutes.IndexRoute`、`RingItem`/`RingMenu`、Ring 深链与空实现）、`CompanionDevice` 的 4 个 Index overload |
+| P6（部分） | 删 `FirestoreKnownWatchesSync`、`PermissionSettingsSync`、`PermissionDecisionSync`、`UserConfigDao`、`EnableExperimentalDevices`；删 BugReport 子系统（`BugApi`/`BugReports*`/3 个 QA 路由/预览与设置入口，含 push 的 `atlas_message` 分支）；删 Memfault 上传链路（保留 `serialForMemfault`） |
+| P7 | `macosArm64Test` 可运行，876 个用例通过；修复 4 处平台依赖：`NSLocale` 语言标签、K/N Debug 下的性能断言、`@Composable` 在测试中的调用、K/N 测试名不允许逗号；libpebble3 的 2 个测试夹具改为平台无关（`DataBuffer.array()` 语义差异） |
+| P8 | `README.md` / `CLAUDE.md` 重写为 macOS-only；`scripts/release_macos.py` 的 `DEFAULT_BRANCH` 改为 `main`；CI 只留 macOS job |
+
+### 效果
+
+| 指标 | 起点 | 现在 |
+|---|---|---|
+| 模块数 | 18 | 11 |
+| Kotlin 总行数 | ~230k | ~106k |
+| `composeApp` | 11.7k | 5.8k |
+| `util` | 13.0k | 9.7k |
+| 平台源码目录 | androidMain 219 文件 / iosMain 86 文件 | 0 / 0（`libpebble3` 除外） |
+
+### 未完成（按用户决定暂停）
+
+Firebase 仍有 31 个文件引用，剩三块彼此耦合的改造：
+
+1. **Auth**：`FirebaseAuth.kt`、`util/auth/*`、`SignInButton`（320 行）、`composeApp/auth/*`、onboarding 的 SignIn 阶段；`PebbleAccountProvider` 的 token 被 14 个 HTTP 调用点使用。
+2. **UsersDao + FirestoreLocker**：`UsersDao`（389 行）被 10 处注入；`FirestoreLockerEntry` 是 `AppstoreService.fetchAppStoreApps(entries: …)` 的参数类型，删除需改商店签名。
+3. **Analytics**：`CoreAnalytics` / `AnalyticsBackend` / `AnalyticsIngest` / `AnalyticsHeartbeatQueue`；`AnalyticsBackend.kt` 里的 `PROP_FIREBASE_UID`/`setUser` 被 auth 与 users 使用，必须最后删。
+
+最后一步才是构建清理：`macos-stubs` 的 firebase 桩（672 行）、`MACOS_STUBBED_MODULES` 的 4 条 firebase 条目、`firebase-*` 依赖与版本目录条目。
+
+### 已知限制
+
+- `libpebble3` 的两处测试夹具修改是唯一对其的改动，属于上游可接受的测试可移植性修复。
+- 本机 Maven Central 返回 403，靠用户级 Gradle init 脚本指向 Google 镜像；仓库文件未改。
+- `appstore-api.rebble.com` 偶发 TLS 连不通，此时应用页不显示商店区块（日志 `Error loading app store home`），与本仓代码无关。

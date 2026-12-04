@@ -1,160 +1,193 @@
-# CoreApp
+# CoreApp (macOS fork)
 
-Kotlin Multiplatform / Compose Multiplatform app targeting Android and iOS.
+Kotlin Multiplatform / Compose Multiplatform app with a single target: **`macosArm64`**. The default
+branch is **`main`**; releases are cut from it and tagged `v<major>.<minor>.<patch>`.
 
 ## Overview
 
-- App supports modern Pebble/Core watches over BLE, exposing features like notifications, health data, watchfaces, and more.
-- 'Index 01' AKA 'Ring' is a new ring device to record notes and ingest into the 'Index AI'. The 'experimental' module is dedicated to ring device features.
-- The ring is not 'always-on' like a watch so is scanned for continuously.
+- App supports Pebble/Core watches over BLE and Bluetooth Classic, exposing notifications, health
+  data, watchfaces, watchapp installs and settings.
+- Android and iOS builds, the Pebble Index 01 ring (`:experimental`), the Index AI modules
+  (`:index-ai`, `:libindex`) and the Firebase cloud stack have been removed from this tree. See
+  `docs/macos-only-plan.md` for the rationale and the execution record.
 
 ## Platform Rules
 
-- **All features must work on both Android and iOS.** Write shared code in `commonMain` whenever possible. If a feature cannot be implemented on one platform, alert the user before proceeding.
-- **Do NOT modify the Ring recording processing pipeline.** The Ring Bluetooth audio capture, preprocessing, transcription, and agent processing flow works correctly. New audio input sources (e.g., phone mic) must massage their output into the format the existing pipeline expects (16kHz, PCM_16BIT, mono, raw) and feed into `queueLocalAudioProcessing(fileId)`.
+- **macOS only.** Write code in `commonMain`; keep platform code in `macosMain` (or `appleMain` when
+  it is genuinely shared with libpebble3's own targets). If something cannot be done on macOS, say so
+  instead of adding a platform shim.
+- **`:libpebble3` is upstream-aligned.** It is mirrored from a standalone `libpebblecommon` repo and
+  fixes there are meant to be contributed back, so keep changes to it minimal and
+  upstream-friendly. Its Android/iOS targets and sources stay in place even though this app does not
+  build them.
+- **Cloud features are gone.** There is no sign-in, no Firestore sync, no analytics upload and no
+  in-app bug reporting. Do not reintroduce a Firebase dependency for those.
 
 ## Repository layout
 
-- `:composeApp` — shared Compose UI / Firebase / Cocoapods / Koin DI, and the iOS entry point. KMP library.
-- `:androidApp` — Android application shell: manifest, launcher resources, signing, R8, google-services. `applicationId` is `coredevices.coreapp`; the Activity and Service classes it declares live in `:composeApp`.
-- `:libpebble3` — KMP library for talking to Pebble/Core watches (BLE, protocol, services, endpoint managers). Mirrored from a standalone repo.
-- `:pebble` — Pebble-related shared code used by the app.
-- `:experimental` — newer/experimental device features (e.g. ring); see `coredevices.ring`.
-- `:util` — shared utilities (logging, IO, etc.).
-- `:mcp`, `:index-ai`, `:libindex` — AI/MCP-related modules.
-- `:cactus`, `:resampler` — audio/ML support modules. `:cactus-native` is a plain Android library holding cactus' CMake build and prebuilt `.so` (the KMP Android library plugin has no NDK support).
+- `:macosApp` — application shell: Kotlin/Native executable, `Info.plist`, resources, and the
+  `bundleApp` task that assembles `Pebble.app`.
+- `:composeApp` — shared Compose UI, navigation, Koin DI, entry point.
+- `:pebble` — Pebble features and screens above the library layer.
+- `:libpebble3` — BLE transport, protocol, services, endpoint managers, BlobDB sync. Mirrored from a
+  standalone repo; see the rule above.
+- `:util` — shared utilities (logging, storage, API clients, transcription support).
+- `:mcp` — MCP (Model Context Protocol) client/tool integration.
+- `:cactus`, `:resampler` — audio/ML support modules.
 - `:blobannotations`, `:blobdbgen` — KSP annotations + code generator for Pebble blobdb.
-- `:toolschemaannotations`, `:toolschemagen` — KSP annotations + code generator for built-in agent tool schemas and the local model schema checkpoint.
-- The plugin API guide is on the developer site (`coredevices/sdk-docs`, `source/_guides/plugins/preview.md`). The demo apps and plugins live in
-  `coredevices/pebble-plugins`, which builds them and publishes them to the store.
+- `:macos-stubs` — no-op implementations of libraries that publish no macOS artifacts (health,
+  notifier, webview, geocoder, haversine), substituted per macOS configuration in the root build.
 
-iOS app project: `iosApp/iosApp.xcworkspace` (always open the `.xcworkspace`, not `.xcodeproj`).
+The plugin API guide is on the developer site (`coredevices/sdk-docs`,
+`source/_guides/plugins/preview.md`). Demo apps and plugins live in `coredevices/pebble-plugins`.
 
 ## General editing info
 
-- Source layout per module follows standard KMP: `src/commonMain/kotlin`, `src/androidMain/kotlin`, `src/iosMain/kotlin`, plus `commonTest` / `androidUnitTest` / `androidInstrumentedTest`.
+- Source layout per module follows standard KMP: `src/commonMain/kotlin`, `src/macosMain/kotlin`,
+  plus `commonTest`. `src/appleMain` holds code shared by the Apple targets of `libpebble3`.
 - Compose resources are generated under the package `coreapp.composeapp.generated.resources`.
-- `versionName` / `versionCode` on Android are fixed development values; Android builds are not released. macOS releases are tagged `v<major>.<minor>.<patch>`, which no longer affects the Android build.
-- Built-in agent tool schemas are generated by KSP (`:toolschemagen`) from the `@ToolDefinition` / `@ToolParam` annotations on each tool's args class in `:experimental`; cloud agents use them as-is via `builtinToolDefinitions`.
-- The on-device Cactus (needle) agent instead uses the local model schema checkpoint: `experimental/local-model-schemas/<cactus-lm-weights version>.json`, a committed snapshot of those schemas exposed as `localModelSchemaCheckpoint`. The processor writes it only when no file exists for the current version, so changing a tool only affects cloud agents until `cactus-lm-weights` is bumped in the version catalog; commit the new file the next build produces. Excluded servlets are a KSP arg in `experimental/build.gradle.kts`.
-- DI is Koin (`koin-core`, `koin-compose`, `koin-compose-viewmodel`); navigation uses `androidx.navigation.compose`; logging uses Kermit; HTTP is Ktor (OkHttp on Android, Darwin on iOS).
-- Some dependencies are internally developed and published. You can still ask for the source code of these dependencies to be included in the session if you need more context but don't try looking for it in the filesystem.
+- Versions come from `CFBundleShortVersionString` in `macosApp/src/macosMain/resources/Info.plist`;
+  this target does not need a git tag to build.
+- DI is Koin (`koin-core`, `koin-compose`, `koin-compose-viewmodel`); navigation uses
+  `androidx.navigation.compose`; logging uses Kermit; HTTP is Ktor (Darwin engine).
+- Some dependencies are internally developed and published. You can ask for their source to be
+  included in the session if you need context, but don't go looking for it on the filesystem.
 
 ## Guidance
 
-- Project follows DRY principles; attempt to use shared code and split out to platform-specific when required or more performant. The `util` module can be used for potentially reusable generic utilities, even if it isn't reused now.
-- Changes should reuse existing code where possible and loosely follow clean coding principles, this is a big project which requires production-level maintainable code and good separation of concerns to stay manageable.
-- Write tests for new logic, and consider test coverage when modifying existing code. Try to stick to unit tests where possible.
+- Project follows DRY principles; attempt to use shared code and split out to platform-specific when
+  required or more performant. The `util` module can hold reusable generic utilities, even if they are
+  not reused yet.
+- Changes should reuse existing code where possible and loosely follow clean coding principles; this
+  is a big project which needs production-level maintainable code and good separation of concerns.
+- Write tests for new logic, and consider test coverage when modifying existing code. Stick to unit
+  tests where possible; `./gradlew macosArm64Test` runs them on the one target.
 
 ## Code Guidelines
 
 ### 1. Minimal fixes only — no scope creep
 
-Make the smallest change that fixes the problem. Do not bundle extra "improvements," retry logic, or defensive code alongside a root-cause fix. If a bug is a one-line fix, the PR should be a one-line fix. Reviewers will extract the minimal fix and discard the rest.
+Make the smallest change that fixes the problem. Do not bundle extra "improvements," retry logic, or
+defensive code alongside a root-cause fix. If a bug is a one-line fix, the PR should be a one-line
+fix.
 
-- **Bad:** Fixing a stale token bug (`authStateChanged` → `idTokenChanged`) + adding retry loops + adding token refresh in UI layer. Reviewer merged only the one-line fix.
-- **Bad:** Fixing a dispatcher issue (`Dispatchers.IO` → `Dispatchers.Default`) + restructuring file writes to be async fire-and-forget. Reviewer took only the dispatcher change.
+- **Bad:** Fixing a stale token bug + adding retry loops + adding token refresh in the UI layer.
+- **Bad:** Fixing a dispatcher issue (`Dispatchers.IO` → `Dispatchers.Default`) + restructuring file
+  writes to be async fire-and-forget.
 
 ### 2. Use existing abstractions at the correct scope — don't reinvent
 
-Before writing new code, search for existing services, injectables, and utilities that already do what you need. This codebase uses dependency injection extensively. If something feels like it should exist, it probably does. When adding state, put it at the correct DI scope — per-watch state belongs in per-watch services, not in singletons.
+Before writing new code, search for existing services, injectables, and utilities that already do
+what you need. This codebase uses dependency injection extensively. When adding state, put it at the
+correct DI scope — per-watch state belongs in per-watch services, not in singletons.
 
-- **Bad:** Manually querying DAOs and iterating trace sessions to find the right one to append to. The injectable `RingTraceSession` already tracks the current session.
-- **Bad:** Writing temp files for audio playback. In-memory `MediaDataSource` (Android) avoids temp file management entirely.
-- **Bad:** Putting per-watch timezone tracking state in `LibPebble3` (singleton). It belongs in `SystemService` (per-watch). Reviewer moved it.
+- **Bad:** Manually querying DAOs and iterating to find the right record. The injectable that tracks
+  it already exists.
+- **Bad:** Writing temp files for audio playback. In-memory data sources avoid temp file management.
+- **Bad:** Putting per-watch state in `LibPebble3` (a singleton). It belongs in `SystemService`
+  (per-watch).
 
 ### 3. Understand root causes before fixing
 
-Do not apply brute-force workarounds to symptoms. Understand why something is happening before changing it.
+Do not apply brute-force workarounds to symptoms.
 
-- **Bad:** Removing `LookaheadScope` to "fix" an animation. The actual bug was a Compose recomposition where bounds changed from 0 to full width on first compose. The "fix" just made the UI blink jarringly instead.
-- **Bad:** Setting `disableNextTransitionAnimation = true` by default. This disabled ALL page transitions, not just the problematic one.
+- **Bad:** Removing `LookaheadScope` to "fix" an animation; the real bug was a first-compose bounds
+  change, and the "fix" made the UI blink.
+- **Bad:** Setting `disableNextTransitionAnimation = true` by default, which disabled all page
+  transitions.
 
 ### 4. Distinguish transient vs. deterministic failures
 
-Do not mark deterministic failures as recoverable/retryable. If a transcription model can't handle audio, retrying won't change the outcome — it just holds up the processing queue for other recordings.
+Do not mark deterministic failures as recoverable/retryable. If a model can't handle the input,
+retrying won't change the outcome.
 
-- **Rule:** Network errors = transient (retry). Model/processing errors = deterministic (fail permanently).
+- **Rule:** Network errors = transient (retry). Model/processing errors = deterministic (fail
+  permanently).
 
 ### 5. Never blur state boundaries for marginal performance
 
-If the system defines clear states (transferring → complete), do not introduce async operations that make a recording appear "complete" while files are still being written. "It'll be fast enough" is not a correctness argument.
-
-- **Bad:** Fire-and-forget async file write after marking recording complete. A user could see a transcription-failed file with no playable audio, or a bug report could be missing its audio attachment.
+If the system defines clear states (transferring → complete), do not introduce async operations that
+make work appear finished while writes are still in flight.
 
 ### 6. Use the existing permission-nag UI — don't add manual permission requests
 
-Most code runs in background services where requesting permissions isn't possible. The app already has a UI that nags users about missing permissions. Don't add manual `requestPermission()` calls in feature code — rely on the existing permission flow and handle the denied case gracefully.
+The app already nags users about missing permissions. Don't add manual `requestPermission()` calls in
+feature code — rely on the existing flow and handle the denied case gracefully.
 
 ### 7. Keep PRs single-purpose
 
-Each PR should address one concern. Do not bundle animation fixes + trace timeline + retry UI + error handling changes into one PR. Multi-concern PRs are harder to review and get closed as "rewritten" when any part is wrong.
+Each PR should address one concern. Multi-concern PRs are harder to review and get closed as
+"rewritten" when any part is wrong.
 
 ### 8. Include tests for new logic
 
-Non-trivial new logic (parsers, encoders, state machines) must have unit tests. When Alice rewrote the M4A feature, she included 324 lines of tests for the M4A parser. The original PR had zero.
+Non-trivial new logic (parsers, encoders, state machines) must have unit tests.
 
 ### 9. Prefer simple architectures over clever ones
 
-When adding a new format/encoding, prefer keeping the local storage format unchanged and converting at the boundary (upload/download). Don't introduce MIME-type dispatch, dual playback paths, or multi-step file replacement schemes when you can encode on upload and decode on download.
+Keep the local storage format unchanged and convert at the boundary. Don't introduce mode dispatch,
+dual paths, or multi-step replacement schemes when one encode/decode step will do.
 
-### 10. Prefer simple architectures over clever ones
+### 10. No `init()` blocks
 
-Never use kotlin class `init()` blocks. These are invoked on class creation (happens during DI graph init and could block main thread/happen at an unexpected time). Use an explicit initialization method if needed, called from somewhere sensible.
+Never use kotlin class `init()` blocks. They run on class creation (during DI graph init) and can
+block the main thread at an unexpected time. Use an explicit initialization method called from
+somewhere sensible.
 
 ### 11. Minimal comments
 
-We don't need every method documented with comments describing exactly what it does in detail. Just comment if something is interesting/not obvious.
+Comment only what is interesting or not obvious, and keep it concise:
 
-Comments should be concise. Specifically:
-    - No "X, not Y" comments naming a rejected alternative — X is already in the code; nobody cares about Y.
-    - No ticket/issue references (MOB-1234) in comments — the commit message carries that.
-    - No comments defending why the change is correct — that's for the reviewer, and it's noise after merge.
-    - Default to no comment on a fix. If the code has a genuine landmine someone would reintroduce later, one line stating the constraint itself; the full story goes in the commit message.
-    - Comments describing inner workings of a method easily become stale when the code changes; don't write them in the first place unless really needed.
-    - Keep any comments which *are* required minimal and concise.
+- No "X, not Y" comments naming a rejected alternative.
+- No ticket/issue references — the commit message carries that.
+- No comments defending why the change is correct — that is for the reviewer.
+- Default to no comment on a fix. If the code has a genuine landmine someone would reintroduce later,
+  one line stating the constraint; the full story goes in the commit message.
+- Comments describing a method's inner workings go stale; don't write them unless really needed.
 
 ### 12. Imports
 
-Always use imports where possible, rather than fully-qualified references in the code. Don't ever use wildcard imports.
+Always use imports where possible, rather than fully-qualified references. Don't use wildcard imports.
 
 ### 13. Firmware compatibility
 
-Never write checks like "firmwareVersion > 1.2.3". Either use a capability bit, or don't do the check. New preferences do not warrant capability bits (they are ignored by firmware if unknown)
+Never write checks like "firmwareVersion > 1.2.3". Either use a capability bit, or don't do the check.
+New preferences do not warrant capability bits (they are ignored by firmware if unknown).
 
 ### 14. Duration
 
-Use kotlin.time.Duration whenever possible (i.e. not milliseconds express as a long)
+Use `kotlin.time.Duration` whenever possible (not milliseconds expressed as a long).
 
 ## Useful references
 
-- Public-facing setup steps (iOS prerequisites, Firebase, signing): `README.md`.
+- Build, release and debugging steps: `README.md`.
+- What was removed and why: `docs/macos-only-plan.md`.
 - Contribution / licensing: `CONTRIBUTING.md`, `LICENSE`, `LICENSE-COMMERCIAL`.
 
-## Building/installing
-
-### Basics
+## Building
 
 - Gradle wrapper at the root: `./gradlew`.
-- JDK 17 required. JVM target is 17 across modules.
+- JDK 17+ required (`mise exec java@zulu-21 -- ./gradlew …` works when the local JDK is older).
 - Version catalog: `gradle/libs.versions.toml`.
-- Android: `./gradlew :androidApp:assembleDebug` / `assembleRelease`. Needs `androidApp/src/google-services.json` (a dummy is committed alongside).
-- iOS: `./gradlew podInstall`, then build from Xcode against `iosApp/iosApp.xcworkspace`.
-- The iOS framework is named `ComposeApp` and is wired up via the Kotlin Cocoapods plugin in `composeApp/build.gradle.kts`.
 
-### iOS
+```bash
+./gradlew :macosApp:compileKotlinMacosArm64   # compile only
+./gradlew :macosApp:bundleApp                 # link + assemble + ad-hoc sign Pebble.app
+./gradlew macosArm64Test                      # unit tests for the one target
+open macosApp/build/macosApp/Pebble.app       # run
+```
 
-- **iOS simulator linker fix:** `composeApp/build.gradle.kts` hardcodes the Swift compatibility lib search path to `.../usr/lib/swift/iphoneos`, which breaks simulator links (`ld: building for 'iOS-simulator', but linking in object file ... libswiftCompatibility*.a ... built for 'iOS'`). For local simulator builds, change that path's `iphoneos` to `$osName` (the `osName` val already computed just above resolves to `iphonesimulator` for the sim targets). Device builds are unaffected either way.
-- **Iterating on iOS — swap the framework binary, don't rebuild Pebble.app.** A full xcodebuild from scratch takes ~30 min. After the first successful build of `Pebble.app`, every subsequent Kotlin source change only needs:
-    1. `./gradlew :composeApp:linkPodDebugFrameworkIosSimulatorArm64` — relinks the K/N framework into `composeApp/build/bin/iosSimulatorArm64/podDebugFramework/ComposeApp.framework/`
-    2. `cp` the new `ComposeApp` binary over `iosApp/build/Build/Products/Debug-iphonesimulator/Pebble.app/Frameworks/ComposeApp.framework/ComposeApp`
-    3. `codesign --force --sign - --preserve-metadata=identifier,entitlements,flags --timestamp=none` on the framework, then on `Pebble.app` itself
-    4. `xcrun simctl uninstall` + `install` + `launch` — no xcodebuild needed
-       Only run a full `xcodebuild` again when you change Swift code, Info.plist, resources, or pod dependencies.
+Both `:macosApp:bundleApp` and `macosArm64Test` must stay green.
 
-### Android device interaction
+## macOS app notes
 
-Use the Android CLI (`android`) for installing, running, screenshots, UI inspection/input, and emulators (`android install`, `android run`, `android screen`, `android layout`, `android input`, `android emulator`); see `android -h`. Fall back to `adb` only for things it doesn't cover, e.g. `adb logcat`.
-
-Release builds are minified. If a release-only crash appears in Haversine/native BLE code, check R8 keep rules before changing app logic. In particular, the Haversine native library resolves `com.wtlp.haversinesatellitelibrary.logging.HaversineLog` by exact JVM class name, so the app proguard rules must keep that class.
-
+- `bundleApp` copies `Info.plist`, the icon, localizations, merged Compose resources and the two
+  PebbleKit JS scripts (`JSTimeout.js`, `startup.js`) into the bundle; a missing script is what makes
+  watchapp companion apps fail to start.
+- Databases live in `~/Library/Application Support/coredevices.coreapp.macos/` (`coreapp.db`,
+  `libpebble3.db`) because Documents is TCC-protected on macOS and prompts before the first window.
+- Logs: `~/Library/Logs/CoreApp/macos.log`. In-app overlay: Settings → Debug → Show debug log panel.
+- The app store home row requires `appstore-api.rebble.com`; when that host fails over TLS the page
+  renders without the store sections and logs `AppstoreService: Error loading app store home`.
+- This machine's Maven Central is blocked (HTTP 403); a user-level Gradle init script points Central
+  at Google's mirror. It lives outside the repo and can be deleted to restore default resolution.

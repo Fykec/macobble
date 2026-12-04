@@ -1,7 +1,6 @@
 
 import com.codingfeline.buildkonfig.compiler.FieldSpec
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import java.util.Properties
 
 plugins {
@@ -13,7 +12,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.buildKonfig)
-    alias(libs.plugins.nativeCocoaPods)
 }
 
 compose.resources {
@@ -25,17 +23,6 @@ compose.resources {
 val ideSync = providers.systemProperty("idea.sync.active").orNull.toBoolean()
 
 kotlin {
-    val xcodeExists = providers.exec {
-        isIgnoreExitValue = true
-        commandLine("which", "xcode-select")
-    }.result.get().exitValue == 0
-    val xcodeDir = if (xcodeExists) {
-        providers.exec {
-            commandLine("xcode-select", "-p")
-        }.standardOutput.asText.get().trim()
-    } else {
-        ""
-    }
     android {
         namespace = "coredevices.ring"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -68,95 +55,8 @@ kotlin {
 // A step-by-step guide on how to include this library in an XCode
 // project can be found here:
 // https://developer.android.com/kotlin/multiplatform/migrate
-    buildList {
-        add(iosArm64())
-        if (!ideSync) add(iosSimulatorArm64())
-    }.forEach {
-        it.binaries.getTest(NativeBuildType.DEBUG).apply {
-            if (xcodeExists) {
-                linkerOpts.addAll(listOf("-Wl,-weak-lswift_Concurrency", "-Wl,-rpath,/usr/lib/swift"))
-            }
-        }
-        it.binaries.all {
-            val osName =
-                if (target.konanTarget.name.contains("simulator")) "iphonesimulator" else "iphoneos"
-            if (xcodeExists) {
-                linkerOpts.addAll(listOf(
-                    "-weak_framework", "CoreML",
-                    "-L$xcodeDir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$osName"
-                ))
-            }
-            // The binary FirebaseFirestoreInternal is static, so its C deps must be linked into
-            // every binary that pulls in Firestore, not just the pod framework.
-            val grpcSlice = if (target.konanTarget.name.contains("simulator")) {
-                "ios-arm64_x86_64-simulator"
-            } else {
-                "ios-arm64"
-            }
-            listOf(
-                "FirebaseFirestoreGRPCCoreBinary/grpc.xcframework" to "grpc",
-                "FirebaseFirestoreGRPCCPPBinary/grpcpp.xcframework" to "grpcpp",
-                "FirebaseFirestoreGRPCBoringSSLBinary/openssl_grpc.xcframework" to "openssl_grpc",
-                "FirebaseFirestoreAbseilBinary/absl.xcframework" to "absl",
-            ).forEach { (path, fw) ->
-                val sliceDir = layout.buildDirectory
-                    .dir("cocoapods/synthetic/ios/Pods/$path/$grpcSlice")
-                    .get().asFile
-                linkerOpts.addAll(listOf("-F" + sliceDir.absolutePath, "-framework", fw))
-            }
-        }
-    }
-
-    cocoapods {
-        ios.deploymentTarget = "15.6"
-        version = "1.0"
-        summary = "CoreDevices Ring Module"
-        homepage = "https://repebble.com"
-        license = "proprietary"
-        framework {
-            baseName = "RingModule"
-            isStatic = false
-        }
-        pod("GoogleSignIn") {
-            version = "8.0.0"
-            linkOnly = true
-        }
-        pod("FirebaseCore", "12.19.3")
-        pod("FirebaseAuth") {
-            version = "12.19.0"
-            linkOnly = true
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-        pod("FirebaseFirestore") {
-            linkOnly = true
-            source = git("https://github.com/invertase/firestore-ios-sdk-frameworks.git") {
-                // 12.19.3 — keep in step with :composeApp, or the two modules resolve
-                // different Firestore builds
-                commit = "cc9a5e005ca9b5a08e0811490a76a189f50642bb"
-            }
-        }
-        pod("nanopb") {
-            version = "3.30910.0"
-            linkOnly = true
-        }
-        pod("leveldb-library") {
-            version = "1.22.6"
-            moduleName = "leveldb"
-            linkOnly = true
-        }
-        pod("FirebaseStorage") {
-            version = "12.19.0"
-            linkOnly = true
-        }
-        pod("FirebaseCrashlytics") {
-            version = "12.19.0"
-            linkOnly = true
-        }
-        pod("FirebaseMessaging") {
-            version = "12.19.0"
-            linkOnly = true
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
 
 // Source set declarations.
 // Declaring a target automatically creates a source set with the same name. By default, the

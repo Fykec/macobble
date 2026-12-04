@@ -1,6 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
-import java.io.File
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -9,23 +8,10 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.nativeCocoaPods)
     alias(libs.plugins.kotlinx.atomicfu)
 }
 
 kotlin {
-    val xcodeExists = providers.exec {
-        isIgnoreExitValue = true
-        commandLine("which", "xcode-select")
-    }.result.get().exitValue == 0
-    val xcodeDir = if (xcodeExists) {
-        providers.exec {
-            commandLine("xcode-select", "-p")
-        }.standardOutput.asText.get().trim()
-    } else {
-        ""
-    }
-
     targets.configureEach {
         compilations.configureEach {
             compileTaskProvider.configure {
@@ -51,144 +37,9 @@ kotlin {
         withHostTestBuilder {}
     }
 
-    // Make xcode invoke gradle from the right place
-    tasks.register("fixXcodeProject") {
-        val xcodeProjectFile = project.file("../iosApp/Pods/Pods.xcodeproj/project.pbxproj")
-        val rootProjectPath = rootProject.projectDir.absolutePath
-        doLast {
-            if (xcodeProjectFile.exists()) {
-                var content = xcodeProjectFile.readText()
-                content = content.replace("gradlew\\\" -p \\\"\$REPO_ROOT\\\"", "gradlew\\\" -p \\\"$rootProjectPath\\\"")
-                xcodeProjectFile.writeText(content)
-            } else {
-                logger.warn("Xcode project file not found, skipping fix: ${xcodeProjectFile.path}")
-            }
-        }
-    }
-    tasks.named("podInstall") {
-        finalizedBy("fixXcodeProject")
-    }
-
-    // macOS doesn't use the Firebase pods at all (they're stubbed via :macos-stubs), so no pod
-    // install is run for macOS and the pod cinterops compile empty klibs from a dummy def.
-    afterEvaluate {
-        tasks.matching {
-            (it.name == "podInstallSyntheticMacos" || it.name == "podGenMacos" ||
-                it.name.startsWith("podBuild") || it.name.startsWith("podSetupBuild")) && it.name.contains("Macos")
-        }.configureEach {
-            enabled = false
-        }
-        val macosBuildSettingsDir = layout.buildDirectory.dir("cocoapods/buildSettings").get().asFile
-        val prepareSettings = tasks.register("prepareMacosCinteropSettings") {
-            val dir = macosBuildSettingsDir
-            outputs.dir(dir)
-            doLast {
-                dir.mkdirs()
-                listOf("FirebaseCore", "GoogleSignIn").forEach { pod ->
-                    File(dir, "build-settings-macos-$pod.properties").writeText(
-                        "BUILD_DIR=/tmp\nCONFIGURATION=Release\nCONFIGURATION_BUILD_DIR=/tmp\nPODS_TARGET_SRCROOT=/tmp\n"
-                    )
-                }
-            }
-        }
-        tasks.matching { it.name.startsWith("cinterop") && it.name.contains("Macos") }.configureEach {
-            dependsOn(prepareSettings)
-        }
-        val dummyDef = layout.projectDirectory.file("src/macosMain/cinterop/dummy.def")
-        listOf("cinteropFirebaseCoreMacosArm64", "cinteropGoogleSignInMacosArm64").forEach { name ->
-            tasks.named<org.jetbrains.kotlin.gradle.tasks.CInteropProcess>(name) {
-                definitionFile.set(dummyDef)
-            }
-        }
-    }
-
-    cocoapods {
-        version = "1.0"
-        summary = "Core App"
-        homepage = "https://github.com/coredevices/CoreApp"
-        license = "proprietary"
-        ios.deploymentTarget = "15.6"
-        podfile = project.file("../iosApp/Podfile")
-
-        pod("GoogleSignIn", "8.0.0")
-        pod("FirebaseCore", "12.19.3")
-        pod("FirebaseAuth") {
-            linkOnly = true
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-        pod("FirebaseFirestore") {
-            linkOnly = true
-            source = git("https://github.com/invertase/firestore-ios-sdk-frameworks.git") {
-                // 12.19.3 — pinned here by commit because the synthetic Podfile's lock lives
-                // under build/ and is never committed
-                commit = "cc9a5e005ca9b5a08e0811490a76a189f50642bb"
-            }
-        }
-        // The binary FirebaseFirestoreInternal is static, so its C deps must be linked here
-        pod("nanopb") {
-            version = "3.30910.0"
-            linkOnly = true
-        }
-        pod("leveldb-library") {
-            version = "1.22.6"
-            moduleName = "leveldb"
-            linkOnly = true
-        }
-        pod("FirebaseStorage") {
-            linkOnly = true
-        }
-        pod("FirebaseCrashlytics") {
-            linkOnly = true
-        }
-        pod("FirebaseMessaging") {
-            linkOnly = true
-        }
-
-        framework {
-            baseName = "ComposeApp"
-        }
-    }
-
-    buildList {
-        // idea.sync.active is set by the IDE during sync only. The simulator target doubles the
-        // pod/cinterop work sync waits on; command-line and Xcode builds still configure it.
-        val ideSync = providers.systemProperty("idea.sync.active").orNull.toBoolean()
-        if (!ideSync) add(iosSimulatorArm64())
-        add(iosArm64())
-    }.forEach {
-        it.binaries.all {
-            freeCompilerArgs += listOf(
-                "-Xdisable-phases=DevirtualizationAnalysis,DCEPhase"
-            )
-            linkerOpts.addAll(listOf("-framework", "Accelerate"))
-            val osName =
-                if (target.konanTarget.name.contains("simulator")) "iphonesimulator" else "iphoneos"
-            if (xcodeExists) {
-                linkerOpts.addAll(listOf(
-                    "-weak_framework", "CoreML",
-                    "-L$xcodeDir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$osName"
-                ))
-            }
-            // The binary FirebaseFirestoreInternal is static, so its C deps must be linked into
-            // every binary that pulls in Firestore, not just the pod framework.
-            val grpcSlice = if (target.konanTarget.name.contains("simulator")) {
-                "ios-arm64_x86_64-simulator"
-            } else {
-                "ios-arm64"
-            }
-            listOf(
-                "FirebaseFirestoreGRPCCoreBinary/grpc.xcframework" to "grpc",
-                "FirebaseFirestoreGRPCCPPBinary/grpcpp.xcframework" to "grpcpp",
-                "FirebaseFirestoreGRPCBoringSSLBinary/openssl_grpc.xcframework" to "openssl_grpc",
-                "FirebaseFirestoreAbseilBinary/absl.xcframework" to "absl",
-            ).forEach { (path, fw) ->
-                val sliceDir = layout.buildDirectory
-                    .dir("cocoapods/synthetic/ios/Pods/$path/$grpcSlice")
-                    .get().asFile
-                linkerOpts.addAll(listOf("-F" + sliceDir.absolutePath, "-framework", fw))
-            }
-        }
-    }
+    // iOS targets stay declared so iosMain still resolves, but they are no longer built.
+    iosArm64()
+    iosSimulatorArm64()
 
     macosArm64()
     

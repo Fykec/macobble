@@ -39,7 +39,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 INFO_PLIST = REPO_ROOT / "macosApp/src/macosMain/resources/Info.plist"
 NOTES_TEMPLATE = REPO_ROOT / "macosApp/release-notes.md"
 APP_BUNDLE = REPO_ROOT / "macosApp/build/macosApp/Pebble.app"
-DEFAULT_BRANCH = "master"
+DEFAULT_BRANCH = "main"
 
 
 class ReleaseError(RuntimeError):

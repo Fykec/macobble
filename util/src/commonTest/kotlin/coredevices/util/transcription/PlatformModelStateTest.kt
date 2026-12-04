@@ -37,12 +37,14 @@ class PlatformModelStateTest {
 
     @Test
     fun dialogMessageExplainsTheWaitWhileDownloading() {
+        // The label comes from the platform locale, so it is not "Dutch" on every host.
+        val label = spokenLanguageLabel("nl")
         val waiting = platformModelDialogMessage("nl", SpeechModelAvailability.Downloading, idle)
-        assertTrue("downloading" in waiting && "Dutch" in waiting)
+        assertTrue("downloading" in waiting && label in waiting)
         assertTrue("downloading" in platformModelDialogMessage("nl", SpeechModelAvailability.NotDownloaded, scheduled))
         val prompt = platformModelDialogMessage("nl", SpeechModelAvailability.NotDownloaded, idle)
-        assertTrue(prompt.startsWith("To use iOS speech recognition for Dutch"))
+        assertTrue(prompt.startsWith("To use iOS speech recognition for $label"))
         assertTrue("offline" in platformModelDialogMessage(null, SpeechModelAvailability.NotDownloaded, failed))
-        assertEquals("The speech model for Dutch is downloaded.", platformModelDialogMessage("nl", SpeechModelAvailability.Installed, idle))
+        assertEquals("The speech model for $label is downloaded.", platformModelDialogMessage("nl", SpeechModelAvailability.Installed, idle))
     }
 }

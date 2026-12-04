@@ -153,12 +153,22 @@ data class LanguagePack(
     }
 }
 
-@Composable
-fun LanguagePack.description(): String = when {
-    isEnglishFontPack(isoLocal) -> stringResource(PebbleRes.string.lang_english_with_fonts)
-    published != null -> published.completionLabel()
-    else -> stringResource(PebbleRes.string.lang_from_rebble_archive)
+fun LanguagePack.description(
+    fontPackLabel: String,
+    archiveLabel: String,
+    completionLabel: String,
+): String = when {
+    isEnglishFontPack(isoLocal) -> fontPackLabel
+    published != null -> completionLabel
+    else -> archiveLabel
 }
+
+@Composable
+fun LanguagePack.description(): String = description(
+    fontPackLabel = stringResource(PebbleRes.string.lang_english_with_fonts),
+    archiveLabel = stringResource(PebbleRes.string.lang_from_rebble_archive),
+    completionLabel = published?.completionLabel().orEmpty(),
+)
 
 enum class LanguagePackGroup(val title: StringResource) {
     Translations(Res.string.lang_group_translations),

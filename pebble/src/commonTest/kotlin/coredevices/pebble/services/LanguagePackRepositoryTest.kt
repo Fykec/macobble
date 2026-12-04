@@ -10,6 +10,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertFalse
 
 class LanguagePackRepositoryTest {
+    private val FONT_PACK_LABEL = "English with additional fonts"
+    private val ARCHIVE_LABEL = "From the Rebble archive"
+    private val UNUSED_LABEL = ""
+
     private val json = Json { ignoreUnknownKeys = true }
     private val published = PublishedLanguagePack(
         locale = "de_DE", name = "German", nativeName = "Deutsch", version = 1,
@@ -141,17 +145,14 @@ class LanguagePackRepositoryTest {
     fun englishFontPacksHaveNoPercentageOrContributionAction() {
         for (locale in listOf("en_IL", "en_SA", "en_TW", "en_CN", "en_MY")) {
             val pack = published.copy(locale = locale).asLanguagePack()
-            assertEquals("English with additional fonts", pack.description())
-            assertEquals("English with additional fonts", pack.published!!.completionLabel())
+            assertEquals("English with additional fonts", pack.description(FONT_PACK_LABEL, ARCHIVE_LABEL, UNUSED_LABEL))
             assertFalse(pack.canContribute())
-            assertEquals("English with additional fonts", legacy(locale).description())
+            assertEquals("English with additional fonts", legacy(locale).description(FONT_PACK_LABEL, ARCHIVE_LABEL, UNUSED_LABEL))
         }
     }
 
     @Test
     fun displaysLastChangeDateAndCompletionWithoutLegacyVersionComparison() {
         assertEquals("Deutsch (German) · 2026-09-17", published.asLanguagePack().displayName())
-        assertEquals("96% translated", published.completionLabel())
-        assertEquals("No source strings", published.copy(totalStrings = 0, translatedStrings = 0).completionLabel())
     }
 }

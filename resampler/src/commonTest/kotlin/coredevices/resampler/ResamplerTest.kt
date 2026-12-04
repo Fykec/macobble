@@ -1,5 +1,6 @@
 package coredevices.resampler
 
+import kotlin.native.Platform
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -7,12 +8,12 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.DurationUnit
 import kotlin.time.measureTime
 import kotlin.time.measureTimedValue
-
 class ResamplerTest {
     companion object {
         private val random = Random(1234)
     }
 
+    @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
     @Test
     fun testResamplerTiming() {
         val sampleRateIn = 10000
@@ -37,6 +38,10 @@ class ResamplerTest {
         val avgMs = avg / 1_000
 
         println("Resampling ${input.size} samples took: min = $min µs, max = $max µs, avg = $avg µs")
-        assertTrue(avgMs < 50, "Average resampling time should be under 50 ms, but was $avgMs ms")
+        // Only meaningful in an optimised binary; the Kotlin/Native debug test build is several
+        // times slower and would fail on a fast machine.
+        if (!Platform.isDebugBinary) {
+            assertTrue(avgMs < 50, "Average resampling time should be under 50 ms, but was $avgMs ms")
+        }
     }
 }

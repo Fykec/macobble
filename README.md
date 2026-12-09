@@ -77,6 +77,9 @@ No Android SDK, CocoaPods or `google-services.json` is needed.
 
 # Launch it
 open macosApp/build/macosApp/Pebble.app
+
+# Or build and install it into /Applications in one step
+scripts/install_macos_app.sh
 ```
 
 `bundleApp` copies everything the app reads out of its own bundle: `Info.plist`, the icon,

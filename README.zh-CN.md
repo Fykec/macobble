@@ -69,6 +69,9 @@ Kotlin/Native 可执行文件，围绕共享 Compose UI 组装成 `Pebble.app`�
 
 # 启动
 open macosApp/build/macosApp/Pebble.app
+
+# 一步构建并安装到 /Applications
+scripts/install_macos_app.sh
 ```
 
 `bundleApp` 会把应用需要的全部资源拷进自身的 bundle：`Info.plist`、图标、本地化、合并后的 Compose

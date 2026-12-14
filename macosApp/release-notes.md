@@ -1,9 +1,24 @@
 ## Pebble for macOS {{VERSION}} (arm64)
 
-Early macOS build of the Pebble app: the same shared Compose UI as the mobile apps, talking to a
-Pebble watch over BLE.
+Early macOS build of the Pebble app: the shared Compose UI talking to a Pebble watch over BLE.
 
 **Requires macOS 14 or later, Apple Silicon (arm64).**
+
+### What's new in {{VERSION}}
+
+- **macOS-only tree**: the Android and iOS app shells, ring, cloud and Firebase-backed code are gone;
+  releases are cut from `main`.
+- **Native AppKit app shell**: an `NSApplicationDelegate` now owns app lifecycle and `pebble://` URL
+  handling. Closing the window quits the app instead of leaving a background process.
+- **Real permission checks**: Bluetooth, calendar, contacts, location and notification permissions are
+  queried from the macOS APIs, and Settings opens the matching Privacy & Security pane.
+- **Background stability**: upgraded to Compose Multiplatform 1.13.0 / Skiko 0.156.1, enabled
+  Kotlin/Native app-state tracking and disabled the debug BLE scan by default, fixing the background
+  hangs seen in 0.1.0.
+- **More reliable Bluetooth**: fixed the disconnect guard during connection negotiation, shortened the
+  GATT connect timeout from 60s to 20s, and added exponential backoff for failed reconnects.
+- **Diagnostics**: UTC-timestamped session markers, a 60s heartbeat and lifecycle events in
+  `~/Library/Logs/CoreApp/macos.log`.
 
 ### What works
 
@@ -15,9 +30,9 @@ Pebble watch over BLE.
 
 ### Not included yet
 
-- Pebble Index 01 (the ring) — that module is Android/iOS only
-- Plugins, and anything that depends on the ring
-- Firebase-backed features (bug reporting, analytics, cloud transcription) — stubbed out
+- Pebble Index 01 (the ring) and its plugins — removed from this macOS-only build
+- Cloud accounts, cloud locker sync and in-app bug reporting — removed along with their Firebase code
+- A few libraries that publish no macOS artifacts — replaced by `macos-stubs`
 
 ### Installing
 
@@ -47,6 +62,6 @@ Pebble watch over BLE.
 
 ### Known limitations
 
-- No in-app bug reporting on macOS yet; attach `macos.log` to an issue instead.
+- No in-app bug reporting; attach `macos.log` to an issue instead.
 - The window remembers its size and position; if it opens on a different display, drag it once and
   it will stay there.

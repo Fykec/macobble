@@ -13,7 +13,12 @@ import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform
 import platform.AppKit.NSApplication
 import platform.AppKit.NSApplicationActivationPolicy
+import platform.AppKit.NSApplicationDidBecomeActiveNotification
+import platform.AppKit.NSApplicationDidHideNotification
+import platform.AppKit.NSApplicationDidResignActiveNotification
+import platform.AppKit.NSApplicationWillTerminateNotification
 import platform.CoreGraphics.CGSizeMake
+import platform.Foundation.NSNotificationCenter
 
 // Desktop window: wide enough for the tab bar plus a list and its detail pane, which the phone
 // shape this started as had no room for.
@@ -33,6 +38,24 @@ private fun log(message: String) {
 private fun CoroutineScope.logCollector(name: String, block: suspend CoroutineScope.() -> Unit) {
     log("collector started: $name")
     launch(block = block)
+}
+
+private val lifecycleObservers = mutableListOf<Any>()
+
+// Activation changes are logged to correlate hangs with background state.
+private fun installLifecycleLogging() {
+    val center = NSNotificationCenter.defaultCenter
+    listOf(
+        NSApplicationDidBecomeActiveNotification to "active",
+        NSApplicationDidResignActiveNotification to "resigned",
+        NSApplicationDidHideNotification to "hidden",
+        NSApplicationWillTerminateNotification to "terminate",
+    ).forEach { (name, label) ->
+        lifecycleObservers += center.addObserverForName(name, null, null) { _ ->
+            DebugLogs.setAppActive(label == "active")
+            DebugLogs.add("[Lifecycle] $label")
+        }
+    }
 }
 
 @androidx.compose.runtime.Composable
@@ -68,6 +91,7 @@ fun main() {
     log("main() start")
     val app = NSApplication.sharedApplication()
     app.setActivationPolicy(NSApplicationActivationPolicy.NSApplicationActivationPolicyRegular)
+    installLifecycleLogging()
     Window(title = "Pebble", size = DpSize(DEFAULT_WINDOW_WIDTH.dp, DEFAULT_WINDOW_HEIGHT.dp)) {
         // Run once: SideEffect re-runs on every recomposition, which kept yanking the window
         // back to the centre whenever the UI updated.

@@ -6,19 +6,13 @@ Early macOS build of the Pebble app: the shared Compose UI talking to a Pebble w
 
 ### What's new in {{VERSION}}
 
-- **macOS-only tree**: the Android and iOS app shells, ring, cloud and Firebase-backed code are gone;
-  releases are cut from `main`.
-- **Native AppKit app shell**: an `NSApplicationDelegate` now owns app lifecycle and `pebble://` URL
-  handling. Closing the window quits the app instead of leaving a background process.
-- **Real permission checks**: Bluetooth, calendar, contacts, location and notification permissions are
-  queried from the macOS APIs, and Settings opens the matching Privacy & Security pane.
-- **Background stability**: upgraded to Compose Multiplatform 1.13.0 / Skiko 0.156.1, enabled
-  Kotlin/Native app-state tracking and disabled the debug BLE scan by default, fixing the background
-  hangs seen in 0.1.0.
-- **More reliable Bluetooth**: fixed the disconnect guard during connection negotiation, shortened the
-  GATT connect timeout from 60s to 20s, and added exponential backoff for failed reconnects.
-- **Diagnostics**: UTC-timestamped session markers, a 60s heartbeat and lifecycle events in
-  `~/Library/Logs/CoreApp/macos.log`.
+- **Native macOS menu bar**: standard *Pebble* and *Window* menus now show the app's shortcuts —
+  ⌘, Settings, ⌘H Hide, ⌘Q Quit, ⌘W Close Window and ⌘M Minimize — instead of only handling the keys
+  invisibly.
+- **Settings shortcut fixed**: `WatchSettingsRoute` was missing from the deep-link-to-tab mapping, so
+  clicking *Settings…* (or pressing ⌘,) was silently consumed without changing the screen. It now
+  switches to the Settings tab, including from a nested page.
+- **Test coverage**: unit tests for menu key equivalents and selectors, and for deep-link tab routing.
 
 ### What works
 

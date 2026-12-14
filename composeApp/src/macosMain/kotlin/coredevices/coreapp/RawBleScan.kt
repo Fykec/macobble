@@ -18,21 +18,39 @@ private var rawCentral: CBCentralManager? = null
 private var rawDelegate: RawScanDelegate? = null
 private var fed9Central: CBCentralManager? = null
 private var fed9Delegate: Fed9ScanDelegate? = null
+private var scanning = false
 
 private const val PEBBLE_PAIRING_UUID = "0000FED9-0000-1000-8000-00805F9B34FB"
 
 /**
  * Debug aid: scans with no service filter and logs every advertisement, so it is visible whether
  * a watch is reachable at all and which advertisement fields the Pebble scanner needs are missing.
+ * Enable only with the debug overlay: the FED9 delegate logs every advertisement.
  */
 fun startRawBleScan() {
-    if (rawCentral != null) return
-    val delegate = RawScanDelegate()
-    rawDelegate = delegate
-    rawCentral = CBCentralManager(delegate = delegate, queue = null)
-    val fed9 = Fed9ScanDelegate()
-    fed9Delegate = fed9
-    fed9Central = CBCentralManager(delegate = fed9, queue = null)
+    if (scanning) return
+    scanning = true
+    if (rawCentral == null) {
+        val delegate = RawScanDelegate()
+        rawDelegate = delegate
+        rawCentral = CBCentralManager(delegate = delegate, queue = null)
+        val fed9 = Fed9ScanDelegate()
+        fed9Delegate = fed9
+        fed9Central = CBCentralManager(delegate = fed9, queue = null)
+    } else {
+        // Keep the managers (and their ObjC delegates) alive and just re-arm the scans.
+        rawCentral?.takeIf { it.state == CBManagerStatePoweredOn }
+            ?.scanForPeripheralsWithServices(null, null)
+        fed9Central?.takeIf { it.state == CBManagerStatePoweredOn }
+            ?.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(PEBBLE_PAIRING_UUID)), null)
+    }
+}
+
+/** Stops the debug scans without releasing the managers, so they can be re-armed later. */
+fun stopRawBleScan() {
+    scanning = false
+    rawCentral?.stopScan()
+    fed9Central?.stopScan()
 }
 
 private class Fed9ScanDelegate : NSObject(), CBCentralManagerDelegateProtocol {

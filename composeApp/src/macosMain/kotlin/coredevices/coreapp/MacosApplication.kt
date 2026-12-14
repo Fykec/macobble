@@ -39,10 +39,13 @@ fun MacosApp() {
     // Android and iOS do this from their app delegate. Without it LibPebble is never set up, so
     // Bluetooth stays reported as disabled and no scan ever starts.
     remember(koin) { koin.get<PebbleAppDelegate>().init() }
-    // Debug aid: raw BLE advertisements, unfiltered by the Pebble service UUID.
-    DisposableEffect(Unit) {
-        startRawBleScan()
-        onDispose { }
+    val coreConfigHolder: CoreConfigHolder = koinInject()
+    val coreConfig by coreConfigHolder.config.collectAsState()
+    // Debug aid: raw BLE advertisements, unfiltered by the Pebble service UUID. Only enabled
+    // with the debug overlay, since the unfiltered scan logs every advertisement.
+    DisposableEffect(coreConfig.showDebugLogOverlay) {
+        if (coreConfig.showDebugLogOverlay) startRawBleScan() else stopRawBleScan()
+        onDispose { stopRawBleScan() }
     }
     // Without an owner, koinViewModel() builds a fresh ViewModel on every recomposition, so state
     // set by a click is lost immediately. Android and iOS get one from their host.
@@ -55,8 +58,6 @@ fun MacosApp() {
     CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
         // Off by default; the log panel is a debugging aid, toggled in Settings > Debug. The log file
         // is written either way (see DebugLogs.startWriting).
-        val coreConfigHolder: CoreConfigHolder = koinInject()
-        val coreConfig by coreConfigHolder.config.collectAsState()
         Box(Modifier.fillMaxSize()) {
             App()
             if (coreConfig.showDebugLogOverlay) {

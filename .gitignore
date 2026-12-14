@@ -21,3 +21,6 @@ iosApp/iosApp/GoogleService-Info.plist
 # Python bytecode from the localization checker
 __pycache__/
 *.pyc
+
+# WorkBuddy session notes
+/.workbuddy/

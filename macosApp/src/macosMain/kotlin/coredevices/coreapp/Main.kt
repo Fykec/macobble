@@ -17,6 +17,7 @@ import platform.AppKit.NSApplicationDidBecomeActiveNotification
 import platform.AppKit.NSApplicationDidHideNotification
 import platform.AppKit.NSApplicationDidResignActiveNotification
 import platform.AppKit.NSApplicationWillTerminateNotification
+import platform.AppKit.NSWindowWillCloseNotification
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSNotificationCenter
 
@@ -105,6 +106,17 @@ fun main() {
             window.makeKeyAndOrderFront(null)
             app.activateIgnoringOtherApps(true)
             log("window frame set (restored=$restored)")
+            var terminating = false
+            lifecycleObservers += NSNotificationCenter.defaultCenter.addObserverForName(
+                NSWindowWillCloseNotification, window, null
+            ) { _ ->
+                if (terminating) return@addObserverForName
+                terminating = true
+                // Compose leaves app.run() alive after the window closes, so the Dock would only
+                // re-activate a windowless process. Quit so the next Dock click relaunches fully.
+                log("main window closing; terminating")
+                app.terminate(null)
+            }
             onDispose { }
         }
         WatchStackDiagnostics()

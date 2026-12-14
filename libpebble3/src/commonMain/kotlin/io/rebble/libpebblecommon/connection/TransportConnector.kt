@@ -196,7 +196,7 @@ class RealPebbleConnector(
                     logger.w { "Disconnected during negotiation" }
                     negotiationJob.cancel()
                 }
-                disconnectedJob.cancel()
+                negotiationJob.invokeOnCompletion { disconnectedJob.cancel() }
             }
         }
     }

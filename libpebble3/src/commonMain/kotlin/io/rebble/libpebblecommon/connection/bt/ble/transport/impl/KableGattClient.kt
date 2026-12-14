@@ -126,7 +126,7 @@ class KableGattConnector(
     }
 
     companion object {
-        private val CONNECT_TIMEOUT = 60.seconds
+        private val CONNECT_TIMEOUT = 20.seconds
         // The OS can stop honouring a pending autoConnect without telling us; re-arm periodically
         // rather than waiting forever.
         private val AUTO_CONNECT_TIMEOUT = 20.minutes

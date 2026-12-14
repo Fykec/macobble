@@ -53,6 +53,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** Everything that is persisted, not including fields that are duplicated elsewhere (e.g. goal) */
@@ -700,8 +701,10 @@ class WatchManager(
             // fast that the watch doesn't realize. Wait a little bit before trying to connect
             // again
             if (blePlatformConfig.delayBleDisconnections) {
-                logger.d { "delaying before marking as disconnected.." }
-                delay(APP_START_WAIT_TO_CONNECT)
+                val failures = allWatches.value[identifier]?.connectionFailureInfo?.times ?: 1
+                val delay = reconnectDelay(failures)
+                logger.d { "delaying $delay before reconnect (consecutive failures: $failures)" }
+                delay(delay)
             }
             activeConnections.remove(identifier)
             updateWatch(identifier) { it.copy(activeConnection = null) }
@@ -752,6 +755,14 @@ class WatchManager(
         private val APP_START_WAIT_TO_CONNECT = 2.5.seconds
         private val PERIPHERAL_NOT_FOUND_RETRY_DELAY = 5.seconds
         private const val SEEDED_BONDED_KEY = "seeded_bonded_watches_v1"
+
+        /** Exponential reconnect delay, capped so a missing watch stops hammering the BLE stack. */
+        internal fun reconnectDelay(failures: Int): Duration {
+            val exponent = (failures - 1).coerceIn(0, MAX_BACKOFF_EXPONENT)
+            return APP_START_WAIT_TO_CONNECT * (1 shl exponent)
+        }
+
+        private const val MAX_BACKOFF_EXPONENT = 5
     }
 }
 

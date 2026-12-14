@@ -7,6 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import coredevices.pebble.PebbleDeepLinkHandler
+import coredevices.pebble.ui.PebbleNavBarRoutes
 import io.rebble.libpebblecommon.connection.LibPebble
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -30,6 +32,13 @@ private val appDelegate = PebbleAppDelegate()
 // Records what the watch stack sees, so "no watches" can be told apart from "scan never started".
 private fun log(message: String) {
     DebugLogs.add("[CoreApp] $message")
+}
+
+private fun openSettings() {
+    val koin = KoinPlatform.getKoinOrNull() ?: return
+    runCatching {
+        koin.get<PebbleDeepLinkHandler>().navigateToTab(PebbleNavBarRoutes.WatchSettingsRoute)
+    }.onFailure { log("could not open settings: $it") }
 }
 
 private fun CoroutineScope.logCollector(name: String, block: suspend CoroutineScope.() -> Unit) {
@@ -71,6 +80,7 @@ fun main() {
     val app = NSApplication.sharedApplication()
     app.delegate = appDelegate
     app.setActivationPolicy(NSApplicationActivationPolicy.NSApplicationActivationPolicyRegular)
+    installMacosShortcuts(app, ::openSettings)
     Window(title = "Pebble", size = DpSize(DEFAULT_WINDOW_WIDTH.dp, DEFAULT_WINDOW_HEIGHT.dp)) {
         // Run once: SideEffect re-runs on every recomposition, which kept yanking the window
         // back to the centre whenever the UI updated.

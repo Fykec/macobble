@@ -1,5 +1,13 @@
 package coredevices.pebble.ui
 
+import coredevices.pebble.ui.PebbleNavBarRoutes.AppstoreSettingsRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.BatterySettingsRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.HealthRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.LockerAppRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.NotificationsRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.WatchSettingsRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.WatchfacesRoute
+import coredevices.pebble.ui.PebbleNavBarRoutes.WatchesRoute
 import coredevices.pebble.ui.WatchHomeNavTab.Health
 import coredevices.pebble.ui.WatchHomeNavTab.Notifications
 import coredevices.pebble.ui.WatchHomeNavTab.Settings
@@ -8,6 +16,7 @@ import coredevices.pebble.ui.WatchHomeNavTab.Watches
 import coredevices.util.CoreConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class WatchHomeNavTabTest {
     private val migrated = listOf("WatchFaces", "Watches", "Health", "Notifications", "Settings")
@@ -64,5 +73,25 @@ class WatchHomeNavTabTest {
     fun orderedTabsKeepsUnavailableTabsInPlace() {
         val config = CoreConfig(navBarTabs = listOf("Settings", "Watches"))
         assertEquals(listOf(Settings, Watches, WatchFaces, Health, Notifications), WatchHomeNavTab.orderedTabs(config))
+    }
+
+    @Test
+    fun everyTabsRootRouteResolvesToThatTab() {
+        assertEquals(WatchFaces, WatchHomeNavTab.forDeepLinkRoute(WatchfacesRoute))
+        assertEquals(Watches, WatchHomeNavTab.forDeepLinkRoute(WatchesRoute))
+        assertEquals(Health, WatchHomeNavTab.forDeepLinkRoute(HealthRoute))
+        assertEquals(Notifications, WatchHomeNavTab.forDeepLinkRoute(NotificationsRoute))
+        assertEquals(Settings, WatchHomeNavTab.forDeepLinkRoute(WatchSettingsRoute))
+    }
+
+    @Test
+    fun nestedDeepLinkRoutesResolveToTheirTab() {
+        assertEquals(WatchFaces, WatchHomeNavTab.forDeepLinkRoute(LockerAppRoute(null, null, null)))
+        assertEquals(WatchFaces, WatchHomeNavTab.forDeepLinkRoute(AppstoreSettingsRoute()))
+    }
+
+    @Test
+    fun unmappedRoutesAreIgnored() {
+        assertNull(WatchHomeNavTab.forDeepLinkRoute(BatterySettingsRoute))
     }
 }

@@ -384,13 +384,7 @@ fun WatchHomeScreen(
                     }
                     it.consumed = true
                     logger.v { "navigateToPebbleDeepLink: $it" }
-                    val tab = when (it.route) {
-                        is PebbleNavBarRoutes.WatchfacesRoute -> WatchHomeNavTab.WatchFaces
-                        is PebbleNavBarRoutes.LockerAppRoute -> WatchHomeNavTab.WatchFaces
-                        is PebbleNavBarRoutes.AppstoreSettingsRoute -> WatchHomeNavTab.WatchFaces
-                        is PebbleNavBarRoutes.WatchesRoute -> WatchHomeNavTab.Watches
-                        else -> null
-                    }
+                    val tab = WatchHomeNavTab.forDeepLinkRoute(it.route)
                     if (tab != null) {
                         val controller = navControllers[tab]!!
                         viewModel.selectedTab.value = tab
@@ -855,6 +849,18 @@ enum class WatchHomeNavTab(
             orderedTabs(config).filter { isAvailable(it, config, healthEnabled) }
 
         fun barSlots(config: CoreConfig): Int = config.navBarSlots.coerceIn(2, MAX_BAR_SLOTS)
+
+        /** Tab that owns a route opened through a deep link (pebble://navbar or the app menu). */
+        fun forDeepLinkRoute(route: NavBarRoute): WatchHomeNavTab? = when (route) {
+            is PebbleNavBarRoutes.WatchfacesRoute,
+            is PebbleNavBarRoutes.LockerAppRoute,
+            is PebbleNavBarRoutes.AppstoreSettingsRoute -> WatchFaces
+            is PebbleNavBarRoutes.WatchesRoute -> Watches
+            is PebbleNavBarRoutes.HealthRoute -> Health
+            is PebbleNavBarRoutes.NotificationsRoute -> Notifications
+            is PebbleNavBarRoutes.WatchSettingsRoute -> Settings
+            else -> null
+        }
 
         /** The leading [tabs] that go in the bar; if they don't all fit, one slot is More. */
         fun barTabs(config: CoreConfig, tabs: List<WatchHomeNavTab>): List<WatchHomeNavTab> =

@@ -80,7 +80,7 @@ fun main() {
     val app = NSApplication.sharedApplication()
     app.delegate = appDelegate
     app.setActivationPolicy(NSApplicationActivationPolicy.NSApplicationActivationPolicyRegular)
-    installMacosShortcuts(app, ::openSettings)
+    installMacosMainMenu(app, ::openSettings)
     Window(title = "Pebble", size = DpSize(DEFAULT_WINDOW_WIDTH.dp, DEFAULT_WINDOW_HEIGHT.dp)) {
         // Run once: SideEffect re-runs on every recomposition, which kept yanking the window
         // back to the centre whenever the UI updated.

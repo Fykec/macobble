@@ -1,0 +1,89 @@
+--- a/compose/ui/ui/src/macosMain/kotlin/androidx/compose/ui/window/ComposeWindow.macos.kt
++++ b/compose/ui/ui/src/macosMain/kotlin/androidx/compose/ui/window/ComposeWindow.macos.kt
+@@ -14,7 +14,7 @@
+  * limitations under the License.
+  */
+ 
+-@file:OptIn(ExperimentalForeignApi::class)
++@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+ 
+ package androidx.compose.ui.window
+ 
+@@ -46,7 +46,9 @@
+ import androidx.compose.ui.unit.toSize
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.enableSavedStateHandles
++import kotlinx.cinterop.BetaInteropApi
+ import kotlinx.cinterop.ExperimentalForeignApi
++import kotlinx.cinterop.ObjCAction
+ import kotlinx.cinterop.useContents
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.IO
+@@ -54,6 +56,7 @@
+ import org.jetbrains.skiko.SkiaLayer
+ import org.jetbrains.skiko.SkikoRenderDelegate
+ import platform.AppKit.NSBackingStoreBuffered
++import platform.AppKit.NSWindowDidChangeBackingPropertiesNotification
+ import platform.AppKit.NSCursor
+ import platform.AppKit.NSEvent
+ import platform.AppKit.NSTrackingActiveAlways
+@@ -70,6 +73,10 @@
+ import platform.AppKit.NSWindowStyleMaskResizable
+ import platform.AppKit.NSWindowStyleMaskTitled
+ import platform.Foundation.NSMakeRect
++import platform.Foundation.NSNotification
++import platform.Foundation.NSNotificationCenter
++import platform.Foundation.NSSelectorFromString
++import platform.darwin.NSObject
+ 
+ interface WindowScope {
+     /**
+@@ -158,6 +165,32 @@
+         }
+     }
+ 
++    // SkiaLayer.contentScale is read dynamically from nsView.window.backingScaleFactor, so when
++    // the window moves between displays with different resolutions the render pixel space changes
++    // while the scene density still holds the value sampled in init. Keep them in sync; pointer
++    // coordinates in onMouseEvent use the same density, so this fixes input as well as layout.
++    private val backingPropertiesObserver = object : NSObject() {
++        @ObjCAction
++        fun windowDidChangeBackingProperties(notification: NSNotification) {
++            if (isDisposed) return
++            scene.density = Density(window.backingScaleFactor.toFloat())
++            skiaLayer.needRender()
++        }
++
++        fun addObserver() {
++            NSNotificationCenter.defaultCenter().addObserver(
++                observer = this,
++                selector = NSSelectorFromString("windowDidChangeBackingProperties:"),
++                name = NSWindowDidChangeBackingPropertiesNotification,
++                `object` = window,
++            )
++        }
++
++        fun removeObserver() {
++            NSNotificationCenter.defaultCenter().removeObserver(this)
++        }
++    }
++
+     private val windowStyle =
+         NSWindowStyleMaskTitled or
+         NSWindowStyleMaskMiniaturizable or
+@@ -247,6 +280,7 @@
+ 
+         skiaLayer.renderDelegate = renderDelegate
+         skiaLayer.attachTo(view) // Should be called after attaching to window
++        backingPropertiesObserver.addObserver()
+ 
+         // TODO: Expose some API to control showing outside
+         window.center()
+@@ -268,6 +302,7 @@
+         archComponentsOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+         archComponentsOwner.viewModelStore.clear()
+         skiaLayer.detach()
++        backingPropertiesObserver.removeObserver()
+         scene.close()
+         frameRecomposer.close()
+         isDisposed = true

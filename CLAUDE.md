@@ -191,3 +191,9 @@ Both `:macosApp:bundleApp` and `macosArm64Test` must stay green.
   renders without the store sections and logs `AppstoreService: Error loading app store home`.
 - This machine's Maven Central is blocked (HTTP 403); a user-level Gradle init script points Central
   at Google's mirror. It lives outside the repo and can be deleted to restore default resolution.
+- Compose Multiplatform 1.13.0 samples `scene.density` only at window init, so content scales wrongly
+  when a window moves to a display with a different `backingScaleFactor`. `scripts/patches/compose-window-dpi.patch`
+  adds a `NSWindowDidChangeBackingPropertiesNotification` observer; `scripts/build_compose_dpi_patch.sh`
+  builds the patched `org.jetbrains.compose.ui:ui-macosarm64:1.13.0` into the local Maven repo and
+  `settings.gradle.kts` routes that one module there while the artifact exists. See `docs/compose-dpi-patch.md`.
+  Delete the local artifact (or that block) and raise `compose-multiplatform` once upstream fixes it.

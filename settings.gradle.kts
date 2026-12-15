@@ -17,6 +17,30 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        // Patched Compose `ui-macosarm64` (see scripts/build_compose_dpi_patch.sh):
+        // Compose Multiplatform 1.13.0 samples scene.density only at window init, so
+        // content scales wrongly when a window moves to a display with a different
+        // backingScaleFactor. The patch builds the same coordinates locally; this
+        // block routes just that one module to the local artifact when present.
+        // Use `compose.patch.repo` in local.properties to point elsewhere; delete
+        // the local artifact (or this block) to go back to the stock klib.
+        val patchRepo = file("local.properties").takeIf { it.exists() }?.let { f ->
+            Properties().apply { f.inputStream().use { load(it) } }.getProperty("compose.patch.repo")
+        } ?: "${System.getProperty("user.home")}/.m2/repository"
+        val patchKlib = File(patchRepo, "org/jetbrains/compose/ui/ui-macosarm64/1.13.0/ui-macosarm64-1.13.0.klib")
+        if (patchKlib.exists()) {
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        name = "localPatchedComposeUi"
+                        url = uri(patchRepo)
+                    }
+                }
+                filter {
+                    includeModule("org.jetbrains.compose.ui", "ui-macosarm64")
+                }
+            }
+        }
         if (properties.getProperty("USE_MAVEN_LOCAL") == "true") {
             mavenLocal()
         }

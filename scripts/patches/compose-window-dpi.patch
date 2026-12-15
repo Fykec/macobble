@@ -38,19 +38,34 @@
  
  interface WindowScope {
      /**
-@@ -158,6 +165,32 @@
+@@ -147,6 +154,16 @@
+     private val renderDelegate = object : SkikoRenderDelegate {
+         override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
+             val sizeInPx = IntSize(width, height)
++            // Local workaround for a Skiko/Compose gap: SkiaLayer reads contentScale from
++            // backingScaleFactor every frame (and its own backing-properties observer renders
++            // immediately), while Compose only sampled the density in init. Sync the density
++            // here, before scene.render(), so this frame's measureAndLayout + draw use the same
++            // density and pixel size. Tolerance keeps a Float/CGFloat round-trip from re-laying
++            // out every frame.
++            val scale = window.backingScaleFactor.toFloat()
++            if (kotlin.math.abs(scene.density.density - scale) > 0.01f) {
++                scene.density = Density(scale)
++            }
+             _windowInfo.containerSize = sizeInPx
+             _windowInfo.containerDpSize = sizeInPx.toSize().toDpSize(scene.density)
+             scene.size = sizeInPx // TODO: Move it out from onRender to avoid extra invalidation
+@@ -158,6 +175,30 @@
          }
      }
  
-+    // SkiaLayer.contentScale is read dynamically from nsView.window.backingScaleFactor, so when
-+    // the window moves between displays with different resolutions the render pixel space changes
-+    // while the scene density still holds the value sampled in init. Keep them in sync; pointer
-+    // coordinates in onMouseEvent use the same density, so this fixes input as well as layout.
++    // The density/scale sync itself happens in onRender (so the density and pixel size are
++    // consistent within a frame); this observer only schedules a render when the window's
++    // backing properties change and no render request is pending.
 +    private val backingPropertiesObserver = object : NSObject() {
 +        @ObjCAction
 +        fun windowDidChangeBackingProperties(notification: NSNotification) {
 +            if (isDisposed) return
-+            scene.density = Density(window.backingScaleFactor.toFloat())
 +            skiaLayer.needRender()
 +        }
 +
@@ -71,7 +86,7 @@
      private val windowStyle =
          NSWindowStyleMaskTitled or
          NSWindowStyleMaskMiniaturizable or
-@@ -247,6 +280,7 @@
+@@ -247,6 +288,7 @@
  
          skiaLayer.renderDelegate = renderDelegate
          skiaLayer.attachTo(view) // Should be called after attaching to window
@@ -79,7 +94,7 @@
  
          // TODO: Expose some API to control showing outside
          window.center()
-@@ -268,6 +302,7 @@
+@@ -268,6 +310,7 @@
          archComponentsOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
          archComponentsOwner.viewModelStore.clear()
          skiaLayer.detach()

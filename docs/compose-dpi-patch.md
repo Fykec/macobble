@@ -26,15 +26,37 @@
 
 ## 修复
 
-`scripts/patches/compose-window-dpi.patch`（+35 行，只碰上面这一个文件）：
+`scripts/patches/compose-window-dpi.patch`（只碰上面这一个文件）：
 
+- `onRender` 开头：先把 `scene.density` 与 `window.backingScaleFactor` 同步（带 0.01
+  容差，不一致才写），再设 `scene.size`，然后 `scene.render()`。这样同一帧的
+  `measureAndLayout()` + `draw()` 用的是同一份 density 和 size，跨屏第一帧就到位。
 - 在 `init` 里、`skiaLayer.attachTo(view)` 之后注册
-  `NSWindowDidChangeBackingPropertiesNotification` 观察者
-- 回调里更新 `scene.density` 并 `skiaLayer.needRender()`（Skiko 自己也监听同一通知，
-  回调顺序不保证，所以显式触发重绘）
-- `dispose()` 里移除观察者
+  `NSWindowDidChangeBackingPropertiesNotification` 观察者：回调里只做
+  `skiaLayer.needRender()`（density 同步已由 `onRender` 负责），保证通知到达时至少
+  调度一帧。
+- `dispose()` 里移除观察者。
 
 只改这一个文件，`Main.kt` 与所有 UI 代码不动。
+
+这是**帧级**修复：在 Compose 层保证「每帧进入 `scene.render()` 时 size 与 density 一致」，
+覆盖所有触发路径（Skiko 自己的通知观察者、窗口 resize、手动 needRender）。结构性根因在
+Skiko（`SkiaLayer` 改了 `contentsScale`/`drawableSize` 但不通知 Compose 层），上游若在
+`SkiaLayer` 暴露 `contentScale` 变化回调、或让 CMP 的 `scene.density` 直接读
+`skiaLayer.contentScale`，这个补丁即可撤掉。
+
+### 为什么不能只在通知回调里改 density（会抖动）
+
+Skiko 的 `SkiaLayer` 自己也在 `attachTo` 时注册了同一个通知的观察者，而且**注册早于
+我们的**，所以通知到达时它先执行：同步 Metal layer 的 `contentsScale`/`drawableSize`，并
+`renderImmediately()` → `onRender(canvas, 新像素尺寸, ...)` 用的是**新的像素尺寸**，而那时
+`scene.density` 还是旧值 → 这一帧按「新尺寸 + 旧 density」布局（内容突然变小/变大）；之后
+我们的观察者才把 density 改对、`needRender()` 再画一帧（画布还没 resize 时又是另一姿态）。
+连续截屏能看到跨屏瞬间有 2~4 帧异常：一次内容放大 2 倍、一次内容被压缩得很小，然后才稳定。
+这就是「切换显示屏时页面内列表会抖动」。
+
+把 density 同步移到 `onRender` 里（在任何渲染前）就消除了这个中间态：无论谁触发的
+`onRender`，进入 `scene.render()` 时 size 与 density 总是一致。
 
 ## 构建与使用
 
@@ -72,7 +94,19 @@ scripts/build_compose_dpi_patch.sh
 - 1x → 2x → 1x 往返，截图按 points 归一化后字号、卡片数一致（修复前 6 → 11 张）
 - 2x 屏点击底部「设置」tab 能切到 Settings 页（修复前无响应）
 - 2x 屏最小化/恢复后仍是 2x 像素（2576×1732）
+- 跨屏连拍对比（`screencapture -l` 连续抓帧）：density 同步放进 `onRender` 后，跨屏瞬间
+  不再出现「内容放大 2 倍 / 内容被压小」的中间帧，第 1 帧起就是正确的 2x 布局
 - 门禁：`:macosApp:bundleApp` 与 `macosArm64Test` 绿
+
+## 交互
+
+- 跨屏后窗口的 points 尺寸不变，所以 `.dp` 单位下的布局（卡片尺寸、字号、间距）不变；
+  但网格列数按宽度（points）自动重排，这是 `GridCells.FixedSize` / `Adaptive` 的正常行为，
+  不是抖动。用户能感知到的「抖动」来自上面说的中间帧，已修。
+- 保留用户位置：往返跨屏后滚动位置由 `rememberLazyListState` 保持；如果未来想在列数变化时
+  做平滑过渡，可以在 `LazyVerticalGrid` 的 State 外层监听 `LocalDensity` 并在变化时
+  `scrollToItem(firstVisibleItemIndex, firstVisibleItemScrollOffset)`（当前无需——列数
+  变化只在分辨率变化时发生，且是用户的主动操作）。
 
 ## 退出
 

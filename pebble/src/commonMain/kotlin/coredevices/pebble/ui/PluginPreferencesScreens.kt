@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -183,7 +182,7 @@ fun ComplicationsScreen(nav: NavBarNav, topBarParams: TopBarParams) {
     }
     val keys = remember { mutableStateListOf(*Array(PreferencesPlugin.SLOT_COUNT) { it }) }
     val hapticFeedback = LocalHapticFeedback.current
-    val lazyListState = rememberLazyListState()
+    val lazyListState = rememberDensityAwareLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         val fromIdx = from.index - 1
         val toIdx = to.index - 1

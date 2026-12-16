@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -2642,7 +2641,7 @@ fun WatchSettingsScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
         val platform = koinInject<Platform>()
         val state = rememberSettingsItemsState(navBarNav, topBarParams) ?: return
 
-        val listState = rememberLazyListState()
+        val listState = rememberDensityAwareLazyListState()
 
         LaunchedEffect(Unit) {
             topBarParams.searchAvailable(viewModel.searchState)

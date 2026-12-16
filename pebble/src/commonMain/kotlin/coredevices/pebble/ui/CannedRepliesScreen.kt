@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -143,7 +142,7 @@ fun CannedRepliesScreen(nav: NavBarNav, topBarParams: TopBarParams) {
     }
 
     val hapticFeedback = LocalHapticFeedback.current
-    val lazyListState = rememberLazyListState()
+    val lazyListState = rememberDensityAwareLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         val fromIdx = from.index - 1
         val toIdx = to.index - 1

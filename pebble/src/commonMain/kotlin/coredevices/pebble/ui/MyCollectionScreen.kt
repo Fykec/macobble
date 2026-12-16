@@ -17,9 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,8 +83,8 @@ fun MyCollectionScreen(
 
     // Mutable copy which we will mutate during drag operations
     var mutableApps by remember(lockerEntries) { mutableStateOf(lockerEntries) }
-    val lazyGridState = rememberLazyGridState()
-    val lazyListState = rememberLazyListState()
+    val lazyGridState = rememberDensityAwareLazyGridState()
+    val lazyListState = rememberDensityAwareLazyListState()
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // Track the UUID of the item just before the dragged item's final position.

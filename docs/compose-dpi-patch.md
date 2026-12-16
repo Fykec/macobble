@@ -28,9 +28,18 @@
 
 `scripts/patches/compose-window-dpi.patch`（只碰上面这一个文件）：
 
-- `onRender` 开头：先把 `scene.density` 与 `window.backingScaleFactor` 同步（带 0.01
+- `onRender` 开头：先算出稳定的 `backingScaleFactor`，同步 `scene.density`（带 0.01
   容差，不一致才写），再设 `scene.size`，然后 `scene.render()`。这样同一帧的
   `measureAndLayout()` + `draw()` 用的是同一份 density 和 size，跨屏第一帧就到位。
+  密度变化时额外调 `Snapshot.sendApplyNotifications()`：`LayoutNode.density` 是在重组
+  时由 `LocalDensity` 写入的，只改 `scene.density` 而不发通知，当帧的 `measureAndLayout`
+  仍按旧 density 布局，第一帧会错。
+- **scale 稳定化**：AppKit 跨屏时 `backingScaleFactor` 可能短暂抖动（例如 2→1→2，持续
+  1~2 帧），但 Skiko 的 Metal drawable 已按这个瞬时值 resize；直接拿它改 density 会让整页
+  缩放一帧，表现为「闪一下」。所以只有当同一个 scale 连续两帧读到相同值才采纳；例外是
+  本帧 drawable 像素宽度变了（真正的跨屏）——这种情况必须立刻跟随新 scale，否则 pixels 与
+  density 不匹配又会出错帧。诊断日志确认跨屏时 drawable 尺寸与 scale 严格同步变化，
+  这条快速路径保证真实切换不被稳定化延迟。
 - 在 `init` 里、`skiaLayer.attachTo(view)` 之后注册
   `NSWindowDidChangeBackingPropertiesNotification` 观察者：回调里只做
   `skiaLayer.needRender()`（density 同步已由 `onRender` 负责），保证通知到达时至少
@@ -94,8 +103,12 @@ scripts/build_compose_dpi_patch.sh
 - 1x → 2x → 1x 往返，截图按 points 归一化后字号、卡片数一致（修复前 6 → 11 张）
 - 2x 屏点击底部「设置」tab 能切到 Settings 页（修复前无响应）
 - 2x 屏最小化/恢复后仍是 2x 像素（2576×1732）
-- 跨屏连拍对比（`screencapture -l` 连续抓帧）：density 同步放进 `onRender` 后，跨屏瞬间
-  不再出现「内容放大 2 倍 / 内容被压小」的中间帧，第 1 帧起就是正确的 2x 布局
+- 跨屏连拍对比（`screencapture -l` 连续抓帧）+ 帧级日志：早期版本 `init` 只采样一次
+  density，跨屏第一帧是「整页放大 2 倍」的错帧；把同步放进 `onRender` 并补
+  `sendApplyNotifications()` 后，第 1 帧起就是正确的 2x 布局
+- 帧级日志（`backingScaleFactor` / drawable 像素 / density 逐帧记录）确认：跨屏瞬间 drawable
+  尺寸与 scale 同步变化、之后稳定；旧值回跳只是单帧毛刺。稳定化据此忽略无 resize 的瞬时
+  回跳，同时保留 resize 时的立即跟随。诊断代码已移除，不进 patch
 - 门禁：`:macosApp:bundleApp` 与 `macosArm64Test` 绿
 
 ## 交互
@@ -103,10 +116,15 @@ scripts/build_compose_dpi_patch.sh
 - 跨屏后窗口的 points 尺寸不变，所以 `.dp` 单位下的布局（卡片尺寸、字号、间距）不变；
   但网格列数按宽度（points）自动重排，这是 `GridCells.FixedSize` / `Adaptive` 的正常行为，
   不是抖动。用户能感知到的「抖动」来自上面说的中间帧，已修。
-- 保留用户位置：往返跨屏后滚动位置由 `rememberLazyListState` 保持；如果未来想在列数变化时
-  做平滑过渡，可以在 `LazyVerticalGrid` 的 State 外层监听 `LocalDensity` 并在变化时
-  `scrollToItem(firstVisibleItemIndex, firstVisibleItemScrollOffset)`（当前无需——列数
-  变化只在分辨率变化时发生，且是用户的主动操作）。
+- **滚动位置保持**：`LazyListState`/`LazyGridState` 的滚动偏移是以**像素**存的
+  （`firstVisibleItemScrollOffset`）。跨屏后 dp 尺寸不变而密度变了，同一像素偏移在新密度
+  下对应不同的 dp 位置 → 列表内容会被「顶走」一段（实测 30–80dp）。修法在
+  `pebble/.../ui/DensityAwareLazyState.kt`：`rememberDensityAwareLazyListState()` /
+  `rememberDensityAwareLazyGridState()` 在**组合期**（不是 `LaunchedEffect`，那样会晚一帧）
+  检测 `LocalDensity` 变化，用 `state.requestScrollToItem(index, offset * newDensity / oldDensity)`
+  同步换算（`requestScrollToItem` 是同步 API，下次测量前生效）。各页面原来的
+  `rememberLazyListState()` / `rememberLazyGridState()` 已替换；`LockerScreen` 里 ViewModel
+  持有的 3 个 state 用 `PreserveScrollOffsetOnDensityChange(state)` 在外层挂载。
 
 ## 退出
 

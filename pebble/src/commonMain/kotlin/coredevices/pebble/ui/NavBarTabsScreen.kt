@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
@@ -55,7 +54,7 @@ fun NavBarTabsScreen(topBarParams: TopBarParams) {
     val allTabs = remember { WatchHomeNavTab.orderedTabs(coreConfigHolder.config.value).toMutableStateList() }
     val tabs = allTabs.filter { WatchHomeNavTab.isAvailable(it, coreConfig, healthEnabled) }
     val barTabs = WatchHomeNavTab.barTabs(coreConfig, tabs)
-    val listState = rememberLazyListState()
+    val listState = rememberDensityAwareLazyListState()
     // Keyed lookups: the list has headers, and hidden tabs aren't shown.
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         val fromIndex = allTabs.indexOfFirst { it.name == from.key }

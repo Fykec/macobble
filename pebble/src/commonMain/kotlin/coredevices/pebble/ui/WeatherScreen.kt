@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -142,7 +141,7 @@ fun WeatherScreen(navBarNav: NavBarNav, topBarParams: TopBarParams) {
 
     var mutableLocations by remember(locations) { mutableStateOf(locations) }
     val hapticFeedback = LocalHapticFeedback.current
-    val lazyListState = rememberLazyListState()
+    val lazyListState = rememberDensityAwareLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         logger.v { "drag: from from to $to" }
         mutableLocations = mutableLocations.toMutableList().apply {

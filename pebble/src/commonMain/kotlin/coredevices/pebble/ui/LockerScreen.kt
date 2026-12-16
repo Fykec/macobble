@@ -284,6 +284,9 @@ fun LockerScreen(
 ) {
     Box(modifier = Modifier.background(MaterialTheme.colorScheme.background).imePadding()) {
         val viewModel = koinViewModel<LockerViewModel>()
+        PreserveScrollOffsetOnDensityChange(viewModel.mainListState)
+        PreserveScrollOffsetOnDensityChange(viewModel.searchListState)
+        PreserveScrollOffsetOnDensityChange(viewModel.searchGridState)
         val sharedViewModel: SharedLockerViewModel = koinInject()
         val topChartsViewModel: TopChartsViewModel = koinInject()
         sharedViewModel.Init()

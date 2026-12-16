@@ -38,7 +38,21 @@
  
  interface WindowScope {
      /**
-@@ -147,6 +154,16 @@
+@@ -144,9 +151,44 @@
+     )
+ 
+     private val canvasHolder = SkiaCanvasHolder()
++
++    // SkiaLayer sizes its Metal drawable from window.backingScaleFactor, which AppKit can
++    // briefly report as an unsettled value while the window crosses between displays with
++    // different DPIs. Feeding that transient value into the scene density rescales the whole
++    // composition for a frame and reads as a flash, so stabilize it: a new scale is adopted
++    // only after two identical readings, unless the drawable pixel size changed in this frame
++    // (a real display switch, which must be matched immediately to avoid a wrong-size frame).
++    private var stableScale: Float = -1f
++    private var lastScaleSample: Float = -1f
++    private var lastPixelWidth: Int = -1
++
      private val renderDelegate = object : SkikoRenderDelegate {
          override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
              val sizeInPx = IntSize(width, height)
@@ -48,14 +62,28 @@
 +            // here, before scene.render(), so this frame's measureAndLayout + draw use the same
 +            // density and pixel size. Tolerance keeps a Float/CGFloat round-trip from re-laying
 +            // out every frame.
-+            val scale = window.backingScaleFactor.toFloat()
++            val rawScale = window.backingScaleFactor.toFloat()
++            val backingChanged = lastPixelWidth > 0 && lastPixelWidth != width
++            val scale = when {
++                stableScale < 0f -> rawScale // first frame
++                backingChanged -> rawScale // real switch: drawable already resized, match it now
++                kotlin.math.abs(rawScale - lastScaleSample) <= 0.01f -> rawScale // two in a row
++                else -> stableScale // transient bounce without a resize: ignore it
++            }
++            lastScaleSample = rawScale
++            lastPixelWidth = width
 +            if (kotlin.math.abs(scene.density.density - scale) > 0.01f) {
 +                scene.density = Density(scale)
++                stableScale = scale
++                // Density is read by LayoutNodes; apply the snapshot in this same frame so
++                // measureAndLayout inside scene.render() uses the new density instead of the
++                // old one (otherwise the first frame is drawn at the stale scale).
++                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
 +            }
              _windowInfo.containerSize = sizeInPx
              _windowInfo.containerDpSize = sizeInPx.toSize().toDpSize(scene.density)
              scene.size = sizeInPx // TODO: Move it out from onRender to avoid extra invalidation
-@@ -158,6 +175,30 @@
+@@ -158,6 +200,30 @@
          }
      }
  
@@ -86,7 +114,7 @@
      private val windowStyle =
          NSWindowStyleMaskTitled or
          NSWindowStyleMaskMiniaturizable or
-@@ -247,6 +288,7 @@
+@@ -247,6 +313,7 @@
  
          skiaLayer.renderDelegate = renderDelegate
          skiaLayer.attachTo(view) // Should be called after attaching to window
@@ -94,7 +122,7 @@
  
          // TODO: Expose some API to control showing outside
          window.center()
-@@ -268,6 +310,7 @@
+@@ -268,6 +335,7 @@
          archComponentsOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
          archComponentsOwner.viewModelStore.clear()
          skiaLayer.detach()

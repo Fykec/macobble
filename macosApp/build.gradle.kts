@@ -57,7 +57,7 @@ val assembledResourceDirs = resourceModules.map { path ->
         .get().asFile
 }
 
-val bundleApp by tasks.registering {
+val bundleApp = tasks.register("bundleApp") {
     dependsOn("linkDebugExecutableMacosArm64")
     resourceModules.forEach { dependsOn("$it:assembleMacosArm64MainResources") }
 

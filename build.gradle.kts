@@ -31,6 +31,14 @@ val MACOS_STUBBED_MODULES = listOf(
 )
 
 subprojects {
+    // iosApp was removed; stale iosApp/iosApp.xcodeproj directories in old checkouts make
+    // the Kotlin plugin register Xcode check tasks for a project.pbxproj that no longer exists.
+    tasks.matching {
+        it.name == "convertPbxprojToJson" || it.name == "checkXcodeProjectConfiguration"
+    }.configureEach {
+        enabled = false
+    }
+
     // Libraries with no macOS artifacts are swapped for no-op stubs on macOS only, so
     // commonMain keeps using their real APIs. See :macos-stubs.
     if (name != "macos-stubs") {
